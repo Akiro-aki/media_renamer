@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, bail};
 use directories::ProjectDirs;
 use serde::{Deserialize, Serialize};
 
@@ -133,6 +133,22 @@ impl OrderList {
         }
     }
 
+    /// The sources this list can hold.
+    pub fn allowed(self) -> Vec<Source> {
+        [
+            Source::Tmdb,
+            Source::Anilist,
+            Source::Mal,
+            Source::Mangadex,
+            Source::Mangabaka,
+            Source::Comicvine,
+            Source::Tvdb,
+        ]
+        .into_iter()
+        .filter(|s| self.allows(*s))
+        .collect()
+    }
+
     fn allows(self, source: Source) -> bool {
         match self {
             OrderList::Anime => source.searches(MediaKind::Anime),
@@ -150,19 +166,7 @@ impl OrderList {
         }
         for (i, s) in sources.iter().enumerate() {
             if !self.allows(*s) {
-                let fits: Vec<&str> = [
-                    Source::Tmdb,
-                    Source::Anilist,
-                    Source::Mal,
-                    Source::Mangadex,
-                    Source::Mangabaka,
-                    Source::Comicvine,
-                    Source::Tvdb,
-                ]
-                .into_iter()
-                .filter(|s| self.allows(*s))
-                .map(Source::as_str)
-                .collect();
+                let fits: Vec<&str> = self.allowed().into_iter().map(Source::as_str).collect();
                 return Err(format!(
                     "providers.{name}: '{s}' can't be used here (use {})",
                     fits.join(", ")
@@ -385,6 +389,21 @@ pub fn expand_tilde(p: &Path) -> PathBuf {
 /// template. An empty value clears the key. The file is made private (0600)
 /// because it holds secrets.
 pub fn save_api_keys(path: &Path, keys: &[(&str, &str)]) -> Result<()> {
+    let edits: Vec<Edit> = keys.iter().map(|(k, v)| ("api", *k, Some(v.trim().into()))).collect();
+    save_values(path, &edits)
+}
+
+pub use toml_edit::{Array as TomlArray, Value as TomlValue};
+
+/// One change to the config file: table, key, and the new value (`None`
+/// removes the key, so the default applies).
+pub type Edit<'a> = (&'a str, &'a str, Option<toml_edit::Value>);
+
+/// Apply edits to the config file, keeping its comments and layout. A
+/// missing file is first created from the starter template. Nothing is
+/// written unless the result still loads. The file is made private (0600)
+/// because it may hold API keys.
+pub fn save_values(path: &Path, edits: &[Edit<'_>]) -> Result<()> {
     let text = if path.exists() {
         std::fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?
     } else {
@@ -393,27 +412,38 @@ pub fn save_api_keys(path: &Path, keys: &[(&str, &str)]) -> Result<()> {
     let mut doc: toml_edit::DocumentMut = text
         .parse()
         .with_context(|| format!("parsing {}", path.display()))?;
-    if !doc.contains_table("api") {
-        doc["api"] = toml_edit::table();
-    }
-    for (name, value) in keys {
-        let value = value.trim();
-        match doc["api"].get_mut(name) {
-            // Replace the value but keep the comment lines above it.
-            Some(item) if item.is_value() => {
-                let decor = item.as_value().map(|v| v.decor().clone());
-                *item = toml_edit::value(value);
-                if let (Some(decor), Some(v)) = (decor, item.as_value_mut()) {
-                    *v.decor_mut() = decor;
-                }
+    for (table, key, value) in edits {
+        if !doc.contains_table(table) {
+            doc[*table] = toml_edit::table();
+        }
+        let Some(t) = doc[*table].as_table_like_mut() else {
+            bail!("[{table}] in {} is not a table", path.display());
+        };
+        match value {
+            None => {
+                t.remove(key);
             }
-            _ => doc["api"][name] = toml_edit::value(value),
+            // Replace the value but keep the comment lines around it.
+            Some(v) => match t.get_mut(key).and_then(|i| i.as_value_mut()) {
+                Some(old) => {
+                    let decor = old.decor().clone();
+                    *old = v.clone();
+                    *old.decor_mut() = decor;
+                }
+                None => {
+                    t.insert(key, toml_edit::Item::Value(v.clone()));
+                }
+            },
         }
     }
+    // Check the result still loads before replacing the file.
+    let new_text = doc.to_string();
+    let parsed: Config = toml::from_str(&new_text).context("the new settings are not valid")?;
+    parsed.providers.validate().map_err(|e| anyhow::anyhow!(e))?;
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir)?;
     }
-    std::fs::write(path, doc.to_string()).with_context(|| format!("writing {}", path.display()))?;
+    std::fs::write(path, new_text).with_context(|| format!("writing {}", path.display()))?;
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
@@ -487,5 +517,43 @@ mod tests {
         assert!("anime".parse::<ProviderSpec>().is_err());
         assert!("comic=comicvine".parse::<ProviderSpec>().is_err());
         assert!("manga=tmdb".parse::<ProviderSpec>().is_err());
+    }
+}
+
+#[cfg(test)]
+mod save_tests {
+    use super::*;
+
+    #[test]
+    fn save_values_edits_and_removes_keeping_comments() {
+        let d = tempfile::tempdir().unwrap();
+        let path = d.path().join("config.toml");
+        save_values(
+            &path,
+            &[
+                ("output", "tv", Some("/media/TV".into())),
+                ("output", "movie", Some("/media/Movies".into())),
+                ("providers", "manga", Some(toml_edit::Array::from_iter(["mangadex", "anilist"]).into())),
+            ],
+        )
+        .unwrap();
+        save_values(&path, &[("output", "movie", None)]).unwrap();
+
+        let text = std::fs::read_to_string(&path).unwrap();
+        // The starter template's comments survive.
+        assert!(text.contains("# "), "{text}");
+        let c = Config::load_file(Some(&path)).unwrap();
+        assert_eq!(c.output.tv, Some(PathBuf::from("/media/TV")));
+        assert_eq!(c.output.movie, None);
+        assert_eq!(c.providers.manga, [Source::Mangadex, Source::Anilist]);
+    }
+
+    #[test]
+    fn save_values_refuses_an_invalid_result() {
+        let d = tempfile::tempdir().unwrap();
+        let path = d.path().join("config.toml");
+        let bad = toml_edit::Array::from_iter(["comicvine"]);
+        assert!(save_values(&path, &[("output", "tv", Some("/tv".into())), ("providers", "anime", Some(bad.into()))]).is_err());
+        assert!(!path.exists());
     }
 }

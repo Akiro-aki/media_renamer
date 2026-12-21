@@ -1,12 +1,13 @@
-//! The History tab: past batches, with undo.
+//! The History screen: past batches, with undo.
 
-use iced::widget::{Column, button, column, row, scrollable, space, text};
+use iced::widget::{Column, button, column, container, row, scrollable, space, text};
 use iced::{Center, Element, Fill, Font, Task};
 use mrn_core::history::{BatchSummary, History};
 use mrn_core::preview::ago;
 
-use crate::rename_tab::undo_with;
-use crate::widgets::{bad, card, dim, ok, truncate, warn};
+use crate::rename::{capitalize, undo_with};
+use crate::theme::{self, Tone};
+use crate::widgets::{BOLD, chip, dim, panel, title, truncate};
 use crate::worker::blocking;
 
 #[derive(Debug, Clone)]
@@ -76,18 +77,19 @@ impl State {
     }
 
     pub fn view(&self) -> Element<'_, Msg> {
-        let mut page = Column::new().spacing(10).push(
+        let mut page = Column::new().spacing(14).push(
             row![
-                text("Past batches").size(18),
+                title("History"),
                 space().width(Fill),
                 button("Refresh")
-                    .style(button::secondary)
+                    .style(theme::secondary)
                     .on_press_maybe((!self.loading).then_some(Msg::Reload)),
             ]
             .align_y(Center),
         );
+        page = page.push(dim("Every change mrn makes is recorded here and can be undone, newest first."));
         if let Some(e) = &self.error {
-            page = page.push(text(e).style(bad));
+            page = page.push(text(e).size(14).style(theme::bad));
         }
         if let Some((id, r)) = &self.message {
             let mut c = Column::new().spacing(8);
@@ -96,67 +98,88 @@ impl State {
                     c = c.push(text(m).size(14));
                     if m.contains("kept because") {
                         c = c.push(
-                            button("Undo anyway (revert changed files too)")
-                                .style(button::danger)
+                            button("Undo anyway, including changed files")
+                                .style(theme::danger)
                                 .on_press(Msg::Undo(*id, true)),
                         );
                     }
                 }
-                Err(e) => c = c.push(text(e).size(14).style(bad)),
+                Err(e) => c = c.push(text(e).size(14).style(theme::bad)),
             }
-            page = page.push(card(c));
+            page = page.push(panel(c));
         }
         if self.batches.is_empty() && !self.loading && self.error.is_none() {
-            page = page.push(dim("No history yet. Every rename is recorded here and can be undone."));
+            page = page.push(
+                container(dim("Nothing yet. Batches appear here after the first rename."))
+                    .center_x(Fill)
+                    .padding([40, 0]),
+            );
         }
 
-        for b in &self.batches {
-            let files = if b.failed > 0 {
-                format!("{} files ({} failed)", b.done, b.failed)
-            } else {
-                format!("{} files", b.done)
-            };
-            let status_style = match b.status.as_str() {
-                "undone" => text::secondary,
-                "done" => ok,
-                _ => warn,
-            };
-            let controls: Element<'_, Msg> = if self.working == Some(b.id) {
-                dim("Undoing…")
-            } else if self.confirm == Some(b.id) {
-                row![
-                    text("Undo this batch?").size(14),
-                    button("Undo").style(button::danger).on_press(Msg::Undo(b.id, false)),
-                    button("Keep").style(button::secondary).on_press(Msg::Keep),
-                ]
-                .spacing(8)
-                .align_y(Center)
+        let mut table = Column::new();
+        for (i, b) in self.batches.iter().enumerate() {
+            table = table.push(self.view_batch(b, i % 2 == 1));
+        }
+        page = page.push(table);
+        scrollable(page.padding(iced::Padding::ZERO.right(16))).height(Fill).into()
+    }
+
+    fn view_batch<'a>(&'a self, b: &'a BatchSummary, shaded: bool) -> Element<'a, Msg> {
+        let files = match (b.done, b.failed) {
+            (1, 0) => "1 file".to_string(),
+            (n, 0) => format!("{n} files"),
+            (n, f) => format!("{n} files, {f} failed"),
+        };
+        let (status, tone) = match b.status.as_str() {
+            "done" => ("Done", Tone::Ok),
+            "undone" => ("Undone", Tone::Quiet),
+            "partial" => ("Partly undone", Tone::Warn),
+            "running" => ("Interrupted", Tone::Bad),
+            other => (other, Tone::Quiet),
+        };
+        let controls: Element<'_, Msg> = if self.working == Some(b.id) {
+            dim("Undoing…")
+        } else if self.confirm == Some(b.id) {
+            row![
+                text("Undo this batch?").size(14),
+                button("Undo").style(theme::danger).on_press(Msg::Undo(b.id, false)),
+                button("Keep").style(theme::secondary).on_press(Msg::Keep),
+            ]
+            .spacing(8)
+            .align_y(Center)
+            .into()
+        } else if b.status != "undone" {
+            button("Undo")
+                .style(theme::secondary)
+                .on_press_maybe(self.working.is_none().then_some(Msg::Ask(b.id)))
                 .into()
-            } else if b.status != "undone" {
-                button("Undo")
-                    .style(button::secondary)
-                    .on_press_maybe(self.working.is_none().then_some(Msg::Ask(b.id)))
-                    .into()
-            } else {
-                space().into()
-            };
-            page = page.push(card(
+        } else {
+            space().into()
+        };
+        container(
+            row![
+                text(b.id.to_string()).size(15).font(BOLD).width(44),
                 column![
                     row![
-                        text(format!("#{}", b.id)).size(15).width(50),
-                        text(ago(b.created)).size(14).width(110),
-                        text(b.action.as_str()).size(14).width(90),
-                        text(files).size(14).width(150),
-                        text(b.status.as_str()).size(14).style(status_style).width(Fill),
-                        controls,
+                        text(capitalize(&b.action)).size(14).font(BOLD),
+                        text(files).size(14),
+                        chip(status, tone),
+                        text(ago(b.created)).size(13).style(theme::dim),
                     ]
-                    .spacing(8)
+                    .spacing(12)
                     .align_y(Center),
-                    text(truncate(&b.args, 160)).size(12).font(Font::MONOSPACE).style(text::secondary),
+                    text(truncate(&b.args, 160)).size(12).font(Font::MONOSPACE).style(theme::dim),
                 ]
-                .spacing(6),
-            ));
-        }
-        scrollable(page.padding(iced::Padding::ZERO.right(14))).height(Fill).into()
+                .spacing(4)
+                .width(Fill),
+                controls,
+            ]
+            .spacing(12)
+            .align_y(Center),
+        )
+        .padding([10, 12])
+        .width(Fill)
+        .style(theme::table_row(shaded))
+        .into()
     }
 }

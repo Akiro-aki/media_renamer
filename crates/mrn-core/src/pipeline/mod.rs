@@ -2,6 +2,7 @@
 //! [`Engine::analyze`] (parse, detect, match, format) → [`Engine::plan`]
 //! (conflicts) → [`Engine::execute`] (file operations, history, extras).
 
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -56,6 +57,18 @@ pub struct Options {
     pub clean: bool,
     /// Search order for anime and manga, and where anime episode titles come from.
     pub providers: ProviderOrder,
+    /// Decisions for single files (a front end's "match again" or an
+    /// earlier pick); they apply to the file's whole group.
+    pub overrides: HashMap<PathBuf, Override>,
+}
+
+/// A decision about one file's match, made before the run.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Override {
+    /// Use this entry.
+    Id(ForcedId),
+    /// Ask the chooser even when a match is confident.
+    Ask,
 }
 
 impl Options {
@@ -74,6 +87,7 @@ impl Options {
             extras: config.extras.clone(),
             clean: false,
             providers: config.providers.clone(),
+            overrides: HashMap::new(),
         }
     }
 }
@@ -259,10 +273,18 @@ impl Engine {
 
     /// Resolve target conflicts for every named item.
     pub fn plan(&self, analysis: &Analysis, opts: &Options) -> Vec<PlanItem> {
+        self.plan_excluding(analysis, opts, &HashSet::new())
+    }
+
+    /// Like [`Engine::plan`], without the items (indexes into
+    /// [`Analysis::items`]) the user left out. They are left out before
+    /// conflicts are resolved, so the files they would have moved stay put.
+    pub fn plan_excluding(&self, analysis: &Analysis, opts: &Options, left_out: &HashSet<usize>) -> Vec<PlanItem> {
         let requests = analysis
             .items
             .iter()
             .enumerate()
+            .filter(|(i, _)| !left_out.contains(i))
             .filter_map(|(i, item)| {
                 let to = item.target.as_ref().ok()?;
                 Some(Request {

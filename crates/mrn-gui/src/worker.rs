@@ -5,6 +5,7 @@
 //! Dropping the [`Job`] cancels it: pending questions are answered with
 //! "skip" and nothing is applied. Dropping the stream stops the job at once.
 
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -16,7 +17,8 @@ use mrn_core::MediaKind;
 use mrn_core::config::Config;
 use mrn_core::history::History;
 use mrn_core::ops::{Action, Conflict};
-use mrn_core::pipeline::{Choice, ChoiceRequest, Chooser, Engine, ExecEvent, Options};
+use mrn_core::pipeline::{Choice, ChoiceRequest, Chooser, Engine, ExecEvent, Options, Override};
+use mrn_core::providers::ForcedId;
 use mrn_core::preview::Preview;
 use mrn_core::scan::scan;
 
@@ -37,6 +39,8 @@ pub struct Request {
     /// Embed volume covers into .cbz files (Kavita).
     pub embed_cover: bool,
     pub clean: bool,
+    /// "Match again" and earlier picks, per file.
+    pub overrides: HashMap<PathBuf, Override>,
 }
 
 impl Request {
@@ -86,7 +90,10 @@ pub struct Prompt {
     pub kind: MediaKind,
     pub query: String,
     pub year: Option<u16>,
+    /// File names, for display.
     pub files: Vec<String>,
+    /// The same files' full paths, to remember a pick for them.
+    pub paths: Vec<PathBuf>,
     pub candidates: Vec<CandidateView>,
 }
 
@@ -96,6 +103,8 @@ pub struct CandidateView {
     pub id: String,
     pub score: f64,
     pub overview: Option<String>,
+    /// The entry as an `--id`, to reuse the pick in a later preview.
+    pub forced: Option<ForcedId>,
 }
 
 #[derive(Debug, Clone)]
@@ -128,6 +137,9 @@ pub enum Event {
 
 pub enum Command {
     Choice(Choice),
+    /// Plan again without these items (indexes into the analysis); a new
+    /// preview follows.
+    Replan(HashSet<usize>),
     Apply,
 }
 
@@ -181,6 +193,7 @@ async fn run(
     opts.extras.embed_cover = req.embed_cover;
     opts.clean = req.clean;
     opts.interactive = true;
+    opts.overrides = req.overrides.clone();
 
     send(Event::Status("Scanning…".into()));
     let scanned = scan(&req.paths, req.recursive)?;
@@ -200,7 +213,7 @@ async fn run(
     let analysis = engine
         .analyze(scanned.files, &opts, &mut chooser, &status)
         .await?;
-    let plan = engine.plan(&analysis, &opts);
+    let mut plan = engine.plan(&analysis, &opts);
     let preview = Preview::build(&analysis, &plan);
     let (_, done_verb) = opts.action.verbs(preview.in_place);
     for w in &analysis.warnings {
@@ -208,10 +221,15 @@ async fn run(
     }
     send(Event::Preview(Arc::new(preview)));
 
-    // Wait for the go-ahead; a dropped job ends here.
+    // Wait for the go-ahead, re-planning when rows are left out; a dropped
+    // job ends here.
     loop {
         match commands.next().await {
             Some(Command::Apply) => break,
+            Some(Command::Replan(left_out)) => {
+                plan = engine.plan_excluding(&analysis, &opts, &left_out);
+                send(Event::Preview(Arc::new(Preview::build(&analysis, &plan))));
+            }
             Some(Command::Choice(_)) => continue,
             None => return Ok(()),
         }
@@ -276,6 +294,7 @@ impl Chooser for GuiChooser<'_> {
                         .unwrap_or_else(|| f.display().to_string())
                 })
                 .collect(),
+            paths: req.files.clone(),
             candidates: req
                 .candidates
                 .iter()
@@ -285,6 +304,10 @@ impl Chooser for GuiChooser<'_> {
                     id: format!("{}:{}", s.candidate.source(), s.candidate.id),
                     score: s.score,
                     overview: s.candidate.overview.clone(),
+                    forced: s.candidate.source.map(|source| ForcedId {
+                        source,
+                        id: s.candidate.id.clone(),
+                    }),
                 })
                 .collect(),
         };
@@ -296,7 +319,7 @@ impl Chooser for GuiChooser<'_> {
             loop {
                 match self.commands.next().await {
                     Some(Command::Choice(c)) => return c,
-                    Some(Command::Apply) => continue,
+                    Some(Command::Apply | Command::Replan(_)) => continue,
                     None => return Choice::Skip,
                 }
             }
@@ -336,6 +359,7 @@ mod tests {
             comicinfo: false,
             embed_cover: false,
             clean: false,
+            overrides: HashMap::new(),
         }
     }
 
@@ -378,7 +402,7 @@ mod tests {
         let target = home.join("lib/The Expanse/Season 02/The Expanse - S02E05.mkv");
         assert!(target.exists());
 
-        let msg = crate::rename_tab::undo(finished.batch).unwrap();
+        let msg = crate::rename::undo(finished.batch).unwrap();
         assert!(msg.contains("1 restored"), "{msg}");
         assert!(home.join("in/The.Expanse.S02E05.1080p.mkv").exists());
         assert!(!target.exists());

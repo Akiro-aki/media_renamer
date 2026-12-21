@@ -13,7 +13,7 @@ use futures::StreamExt;
 use super::episodes::find_episodes;
 use super::fields::{build_fields, render_target};
 use super::search::{Group, GroupState, SearchNeedsChoice};
-use super::{Analysis, ChoiceRequest, Chooser, Engine, Item, Match, Options};
+use super::{Analysis, ChoiceRequest, Chooser, Engine, Item, Match, Options, Override};
 use crate::MediaKind;
 use crate::detect::{detect, resolve_book_numbers};
 use crate::format::Formatter;
@@ -96,7 +96,16 @@ impl<'a> Run<'a> {
                 })
             })
             .collect();
-        let (groups, group_of) = group(&keys);
+        let (mut groups, group_of) = group(&keys);
+        for g in &mut groups {
+            for &i in &g.members {
+                match opts.overrides.get(&files[i].file.path) {
+                    Some(Override::Id(id)) if g.forced.is_none() => g.forced = Some(id.clone()),
+                    Some(Override::Ask) => g.ask = true,
+                    _ => {}
+                }
+            }
+        }
         Run {
             engine,
             opts,
@@ -453,6 +462,8 @@ fn group(keys: &[Option<GroupKey>]) -> (Vec<Group>, Vec<Option<usize>>) {
                 query: k.query.clone(),
                 year,
                 members: Vec::new(),
+                forced: None,
+                ask: false,
             });
             groups.len() - 1
         });

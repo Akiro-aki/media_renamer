@@ -845,3 +845,32 @@ async fn undated_files_join_the_dated_series() {
     );
     // `expect(1)` on the search is checked when the server drops.
 }
+
+/// "Match again" in a front end: `Override::Ask` asks even for a confident
+/// match, and `Override::Id` reuses an earlier pick.
+#[tokio::test]
+async fn overrides_ask_again_or_reuse_a_pick() {
+    use mrn_core::pipeline::Override;
+
+    let server = MockServer::start().await;
+    mock_tmdb(&server).await;
+    mock(&server, "/movie/841", None, json!({"id": 841, "title": "Dune", "release_date": "1984-12-14"})).await;
+    let engine = engine(&server);
+    let d = tempfile::tempdir().unwrap();
+    touch(d.path(), "Dune.2021.2160p.mkv");
+    let files = || scan(&[d.path().to_path_buf()], true).unwrap().files;
+    let file = d.path().join("Dune.2021.2160p.mkv");
+
+    let mut opts = Options::from_config(&engine.config);
+    opts.overrides.insert(file.clone(), Override::Ask);
+    // The 2021 film scores first, but the user picks the 1984 one.
+    let mut chooser = Scripted(vec![Choice::Pick(1)], vec![]);
+    let a = engine.analyze(files(), &opts, &mut chooser, &|_| {}).await.unwrap();
+    assert_eq!(chooser.1, ["Dune"]);
+    assert_eq!(a.items[0].matched.as_ref().unwrap().candidate.id, "841");
+
+    opts.overrides.insert(file, Override::Id("tmdb:841".parse().unwrap()));
+    let a = engine.analyze(files(), &opts, &mut SkipUncertain, &|_| {}).await.unwrap();
+    let target = a.items[0].target.as_ref().unwrap();
+    assert_eq!(target.file_name().unwrap(), "Dune (1984).mkv");
+}

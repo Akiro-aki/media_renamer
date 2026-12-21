@@ -113,9 +113,22 @@ phase 2 rebuilt GUI, phase 3 finish v1 (live checks), phase 4 ship v1.0 (PKGBUIL
   The plan called the cross-reference module `resolver`; it is `crossref.rs`, since `resolve`
   already names the uncertain-match step.
 
+### Session 6, continued: revamp phase 2, the GUI rebuilt (branch `revamp-phase2`, on top of phase 1)
+
+- Core support: `Options.overrides` (`Override::Id` or `Override::Ask` per file),
+  `Engine::plan_excluding`, `RowState::LeftOut` (JSON `left_out`), `format::sample`,
+  `config::save_values` (edits across tables, validated before writing) and `OrderList::allowed`.
+  Pipeline test `overrides_ask_again_or_reuse_a_pick`.
+- GUI: sidebar shell, `theme.rs` palettes following the system mode, `rename_tab.rs` split
+  into `rename/{mod,update,view}.rs`, preview table with include checkboxes and "Match again",
+  side-panel match picker, remembered sources and options (`saved.rs`), full Settings (folders,
+  naming with samples, search order, keys), History restyled. Snapshots for 7 screens, dark and
+  light, were rendered and reviewed. The window opens and runs with temporary XDG folders; the
+  new flows (leave out, match again, settings save) were not clicked through by hand.
+
 ### Verified
 
-- `cargo test --workspace` passes: 76 core unit tests (plus 1 ignored live AniList test), the corpus (157 cases), 14 pipeline integration tests, 7 CLI tests, 5 golden tests and 1 GUI worker test (plus an ignored GUI snapshot test).
+- `cargo test --workspace` passes: 79 core unit tests (plus 1 ignored live AniList test), the corpus (157 cases), 15 pipeline integration tests, 7 CLI tests, 5 golden tests and 1 GUI worker test (plus an ignored GUI snapshot test).
 - **Override → trash → undo on NTFS** (2026-11-01): debug binary, library on the fuseblk `/mnt/shared` mount.
   The replaced file went to `/mnt/shared/.Trash-1000` with a mount-relative `Path=`; undo restored both files and
   removed the trash entry. The home-trash path is covered by a CLI test.
@@ -140,7 +153,7 @@ phase 2 rebuilt GUI, phase 3 finish v1 (live checks), phase 4 ship v1.0 (PKGBUIL
 1. **TMDB against the real API** (movies, TV, and anime episode titles). No key was available, so only wiremock tests cover it. Response shapes follow the TMDB v3 docs.
 2. **ComicVine against the real API** (needs a key). Same situation.
 3. **The interactive picker** (`ui.rs::prompt`) in a real terminal. Only the `Chooser` logic is tested, with a scripted chooser.
-4. **The GUI by hand** (and again since the job became a stream, 2026-12-21). Checked: headless snapshots of every screen (dark and light), the worker
+4. **The GUI by hand** (and again since the job became a stream and the phase 2 rebuild, 2026-12-21). Checked: headless snapshots of every screen (dark and light), the worker
    test (preview → apply → undo, cancel), and that the window opens on Hyprland from the
    container-built AppImage via `mrn gui` and via a no-terminal launch. Not checked: the
    portal file dialogs, a real uncertain-match pick, and X11 drag and drop.
@@ -222,10 +235,8 @@ cargo run -p mrn-cli -- --help
 - MangaDex chapter titles for `{t}` on manga.
 
 **GUI follow-ups:**
-- Per-row exclude checkboxes and per-row "match again" in the preview.
-- Editing library folders, templates and the provider order (a reorderable list per kind) in
-  Settings (now API keys, with the provider order shown read-only).
-- Remember the last sources/options between runs.
+- ~~Per-row exclude checkboxes and "match again"; editing folders, templates and provider order;
+  remembering the last sources and options~~ (phase 2).
 - Wayland drag and drop once winit supports it.
 
 **Later (v2):**
