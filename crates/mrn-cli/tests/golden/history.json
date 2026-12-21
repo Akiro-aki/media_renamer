@@ -1,0 +1,100 @@
+{
+  "after_rename": {
+    "batches": [
+      {
+        "action": "move",
+        "command": "mrn rename in -o lib --offline -y",
+        "created": 0,
+        "done": 3,
+        "failed": 0,
+        "id": 1,
+        "status": "done"
+      }
+    ],
+    "version": 1
+  },
+  "after_undo": {
+    "batches": [
+      {
+        "action": "move",
+        "command": "mrn rename in -o lib --offline -y",
+        "created": 0,
+        "done": 0,
+        "failed": 0,
+        "id": 1,
+        "status": "undone"
+      }
+    ],
+    "version": 1
+  },
+  "empty": {
+    "batches": [],
+    "version": 1
+  },
+  "ops": {
+    "batch": 1,
+    "ops": [
+      {
+        "error": null,
+        "from": "in/One Piece v01.cbz",
+        "id": 1,
+        "kind": "move",
+        "replaced": null,
+        "status": "done",
+        "to": "lib/One Piece/One Piece Vol.01.cbz"
+      },
+      {
+        "error": null,
+        "from": "in/The.Expanse.S02E05.1080p.mkv",
+        "id": 2,
+        "kind": "move",
+        "replaced": null,
+        "status": "done",
+        "to": "lib/The Expanse/Season 02/The Expanse - S02E05.mkv"
+      },
+      {
+        "error": null,
+        "from": "in/The.Expanse.S02E05.1080p.en.srt",
+        "id": 3,
+        "kind": "move",
+        "replaced": null,
+        "status": "done",
+        "to": "lib/The Expanse/Season 02/The Expanse - S02E05.en.srt"
+      }
+    ],
+    "version": 1
+  },
+  "ops_after_undo": {
+    "batch": 1,
+    "ops": [
+      {
+        "error": null,
+        "from": "in/One Piece v01.cbz",
+        "id": 1,
+        "kind": "move",
+        "replaced": null,
+        "status": "undone",
+        "to": "lib/One Piece/One Piece Vol.01.cbz"
+      },
+      {
+        "error": null,
+        "from": "in/The.Expanse.S02E05.1080p.mkv",
+        "id": 2,
+        "kind": "move",
+        "replaced": null,
+        "status": "undone",
+        "to": "lib/The Expanse/Season 02/The Expanse - S02E05.mkv"
+      },
+      {
+        "error": null,
+        "from": "in/The.Expanse.S02E05.1080p.en.srt",
+        "id": 3,
+        "kind": "move",
+        "replaced": null,
+        "status": "undone",
+        "to": "lib/The Expanse/Season 02/The Expanse - S02E05.en.srt"
+      }
+    ],
+    "version": 1
+  }
+}

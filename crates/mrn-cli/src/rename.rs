@@ -12,6 +12,7 @@ use mrn_core::history::History;
 use mrn_core::ops::PlanItem;
 use mrn_core::pipeline::{Engine, ExecEvent, Options, SkipUncertain};
 use mrn_core::preview::{Preview, RowState};
+use mrn_core::report::{InfoReport, PreviewReport};
 use mrn_core::scan::scan;
 
 use crate::ui::{self, PromptChooser, file_name, warn};
@@ -57,9 +58,12 @@ pub async fn run(args: RenameArgs, config_path: Option<&Path>) -> Result<ExitCod
     opts.interactive = !args.non_interactive && ui::interactive_terminal();
 
     let scanned = scan(&args.paths, !args.no_recursive)?;
-    for f in &scanned.ignored {
-        warn(&format!("not a media file, ignored: {}", f.display()));
+    if !args.json {
+        for f in &scanned.ignored {
+            warn(&format!("not a media file, ignored: {}", f.display()));
+        }
     }
+    let ignored = scanned.ignored.clone();
     if scanned.files.is_empty() {
         bail!("no media files found");
     }
@@ -78,6 +82,12 @@ pub async fn run(args: RenameArgs, config_path: Option<&Path>) -> Result<ExitCod
     let plan = engine.plan(&analysis, &opts);
     let preview = Preview::build(&analysis, &plan);
     let (verb, done_verb) = opts.action.verbs(preview.in_place);
+    if args.json {
+        let report = PreviewReport::new(&preview, &analysis, opts.action.as_str(), &ignored);
+        println!("{}", serde_json::to_string_pretty(&report)?);
+        let runnable = plan.iter().any(|p| p.status.is_runnable());
+        return Ok(if !runnable && preview.unmatched > 0 { ExitCode::FAILURE } else { ExitCode::SUCCESS });
+    }
     print_preview(&preview, analysis.items.len());
     for w in &analysis.warnings {
         warn(w);
@@ -220,6 +230,31 @@ pub async fn info(args: InfoArgs, config_path: Option<&Path>) -> Result<ExitCode
         .await?;
     let item = &analysis.items[0];
 
+    // Search results to show: only when mrn searched by title.
+    let mut candidates = None;
+    if !opts.offline && opts.forced_id.is_none() {
+        let query = opts.query.clone().or_else(|| item.info.title.clone());
+        if let Some(q) = query {
+            candidates = Some(
+                engine
+                    .candidates(item.kind, &q, item.info.year, &opts)
+                    .await
+                    .map_err(|e| format!("{e:#}")),
+            );
+        }
+    }
+
+    if args.json {
+        let shown = match &candidates {
+            Some(Ok(c)) => Ok(&c[..c.len().min(10)]),
+            Some(Err(e)) => Err(e.clone()),
+            None => Ok(&[][..]),
+        };
+        let report = InfoReport::new(item, &analysis, opts.kind.is_some(), shown);
+        println!("{}", serde_json::to_string_pretty(&report)?);
+        return Ok(ExitCode::SUCCESS);
+    }
+
     let label = |s: &str| style(format!("{s:>13}")).bold();
     println!("{} {}", label("File"), item.file.path.display());
     let detected = if opts.kind.is_some() { "forced" } else { "detected" };
@@ -233,36 +268,27 @@ pub async fn info(args: InfoArgs, config_path: Option<&Path>) -> Result<ExitCode
                 serde_json::Value::Array(a) if a.is_empty() => continue,
                 serde_json::Value::String(s) if s.is_empty() => continue,
                 serde_json::Value::String(s) => s.clone(),
-                serde_json::Value::Object(_) if k == "date" => item
-                    .info
-                    .date
-                    .map(|d| d.to_string())
-                    .unwrap_or_default(),
                 other => other.to_string(),
             };
             println!("{:>13} {}", style(k).dim(), shown);
         }
     }
 
-    if !opts.offline && opts.forced_id.is_none() {
-        let query = opts.query.clone().or_else(|| item.info.title.clone());
-        if let Some(q) = query {
-            match engine.candidates(item.kind, &q, item.info.year, &opts).await {
-                Ok(c) if !c.is_empty() => {
-                    println!("{}", label("Candidates"));
-                    for s in c.iter().take(5) {
-                        println!(
-                            "{:>13} {}  {}",
-                            style(format!("{:.0}%", s.score * 100.0)).dim(),
-                            s.candidate.label(),
-                            style(format!("{}:{}", s.candidate.source(), s.candidate.id)).dim()
-                        );
-                    }
-                }
-                Ok(_) => println!("{} none", label("Candidates")),
-                Err(e) => println!("{} {e:#}", label("Candidates")),
+    match &candidates {
+        Some(Ok(c)) if !c.is_empty() => {
+            println!("{}", label("Candidates"));
+            for s in c.iter().take(5) {
+                println!(
+                    "{:>13} {}  {}",
+                    style(format!("{:.0}%", s.score * 100.0)).dim(),
+                    s.candidate.label(),
+                    style(format!("{}:{}", s.candidate.source(), s.candidate.id)).dim()
+                );
             }
         }
+        Some(Ok(_)) => println!("{} none", label("Candidates")),
+        Some(Err(e)) => println!("{} {e}", label("Candidates")),
+        None => {}
     }
 
     if let Some(m) = &item.matched {

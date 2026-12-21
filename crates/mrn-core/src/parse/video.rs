@@ -269,8 +269,10 @@ pub fn apply_folder_context(info: &mut ParsedInfo, path: &Path) {
     }
 
     // A file named only by its number ("03.mkv"), or, inside a season folder,
-    // starting with it ("03 - Pilot.mkv").
-    let numeric_title = info.title.as_deref().and_then(|t| {
+    // starting with it ("03 - Pilot.mkv"). With an episode marker or a year
+    // the number is the real title ("24.S01E01.mkv", "1917.2019.mkv").
+    let numbered_file = !info.has_episode_marker() && info.year.is_none();
+    let numeric_title = info.title.as_deref().filter(|_| numbered_file).and_then(|t| {
         let re = if season_from_dir.is_some() && !info.has_episode_marker() {
             &*LEADING_EP
         } else {

@@ -16,6 +16,7 @@ pub mod parse;
 pub mod pipeline;
 pub mod preview;
 pub mod providers;
+pub mod report;
 pub mod scan;
 pub mod trash;
 

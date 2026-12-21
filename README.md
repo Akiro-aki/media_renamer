@@ -110,6 +110,11 @@ Useful flags for `rename`:
 | `--offline` | no lookups; tidy names from the file name only |
 | `--clean` | remove source folders left empty |
 | `-n` / `-y` | dry run / don't ask for confirmation |
+| `-n --json` | print the dry run as JSON |
+
+For scripts, `mrn rename -n --json`, `mrn info --json` and `mrn history [BATCH] --json`
+print JSON. Each object has a `version` field (now 1) that changes only when a field
+is renamed or removed.
 
 Subtitles and other sidecar files (`Name.en.srt`, `Name.nfo`, …) move with their video.
 

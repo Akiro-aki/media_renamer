@@ -15,11 +15,18 @@ use serde::Serialize;
 pub use tokens::{clean_title, normalize_separators, season_folder};
 
 /// A calendar date taken from a filename (daily shows, issue dates).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+/// Serialized as `YYYY-MM-DD`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AirDate {
     pub year: u16,
     pub month: u8,
     pub day: u8,
+}
+
+impl Serialize for AirDate {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        s.collect_str(self)
+    }
 }
 
 impl std::fmt::Display for AirDate {

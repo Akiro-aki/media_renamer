@@ -502,3 +502,557 @@ path = "Spawn #300.cbr"
 kind = "comic"
 title = "Spawn"
 issue = 300
+
+# ================================================================ Added 2026-12-21
+# Revamp phase 0: more real-world release names, so the core refactor can't
+# change parsing unnoticed.
+
+# ---------------------------------------------------------------- TV
+[[case]]
+path = "The.Last.of.Us.S01E03.Long.Long.Time.2160p.HMAX.WEB-DL.DDP5.1.Atmos.DV.H.265-FLUX.mkv"
+kind = "tv"
+title = "The Last of Us"
+season = 1
+episodes = [3]
+resolution = "2160p"
+group = "FLUX"
+
+[[case]]
+path = "Better.Call.Saul.S06E13.Saul.Gone.1080p.AMC.WEB-DL.DDP5.1.H.264-NTb.mkv"
+kind = "tv"
+title = "Better Call Saul"
+season = 6
+episodes = [13]
+group = "NTb"
+
+[[case]]
+path = "the.bear.s02e06.fishes.1080p.hulu.web-dl.ddp5.1.h.264-ntb.mkv"
+kind = "tv"
+title = "the bear"
+season = 2
+episodes = [6]
+
+[[case]]
+path = "House.of.the.Dragon.S02E08.720p.WEB.x265-MiNX.mkv"
+kind = "tv"
+title = "House of the Dragon"
+season = 2
+episodes = [8]
+resolution = "720p"
+video_codec = "x265"
+group = "MiNX"
+
+[[case]]
+path = "Fargo.S05E01.REPACK.1080p.WEB.h264-ETHEL.mkv"
+kind = "tv"
+title = "Fargo"
+season = 5
+episodes = [1]
+group = "ETHEL"
+
+[[case]]
+path = "Succession - S04E10 - With Open Eyes (1080p).mkv"
+kind = "tv"
+title = "Succession"
+season = 4
+episodes = [10]
+resolution = "1080p"
+
+[[case]]
+path = "Band of Brothers - 01x01 - Currahee.mkv"
+kind = "tv"
+title = "Band of Brothers"
+season = 1
+episodes = [1]
+
+[[case]]
+path = "Chernobyl.S01E01-E02.1080p.mkv"
+kind = "tv"
+title = "Chernobyl"
+season = 1
+episodes = [1, 2]
+
+[[case]]
+path = "The Mandalorian S03 E05.mkv"
+kind = "tv"
+title = "The Mandalorian"
+season = 3
+episodes = [5]
+
+[[case]]
+path = "Seinfeld.S09E23E24.The.Finale.mkv"
+kind = "tv"
+title = "Seinfeld"
+season = 9
+episodes = [23, 24]
+
+[[case]]
+path = "Doctor Who (2005)/Season 01/Doctor Who (2005) - S01E01 - Rose.mkv"
+kind = "tv"
+title = "Doctor Who"
+year = 2005
+season = 1
+episodes = [1]
+
+[[case]]
+path = "Twin Peaks/Specials/Twin Peaks - S00E01 - Pilot.mkv"
+kind = "tv"
+title = "Twin Peaks"
+season = 0
+episodes = [1]
+
+[[case]]
+path = "Twin Peaks/Specials/01.mkv"
+title = "Twin Peaks"
+season = 0
+episodes = [1]
+
+[[case]]
+path = "Last.Week.Tonight.with.John.Oliver.2024.11.17.1080p.WEB.h264-EDITH.mkv"
+kind = "tv"
+title = "Last Week Tonight with John Oliver"
+date = "2024-11-17"
+group = "EDITH"
+
+[[case]]
+path = "The Tonight Show Starring Jimmy Fallon 2023-05-04.mkv"
+kind = "tv"
+title = "The Tonight Show Starring Jimmy Fallon"
+date = "2023-05-04"
+
+[[case]]
+path = "Taskmaster.S16E01.720p.HDTV.x264-DARKFLiX.mkv"
+kind = "tv"
+title = "Taskmaster"
+season = 16
+episodes = [1]
+source = "HDTV"
+
+[[case]]
+path = "Bluey.2018.S03E01.mkv"
+kind = "tv"
+title = "Bluey"
+year = 2018
+season = 3
+episodes = [1]
+
+[[case]]
+path = "24.S01E01.mkv"
+kind = "tv"
+title = "24"
+season = 1
+episodes = [1]
+
+[[case]]
+path = "Lost.S01E01-02.Pilot.mkv"
+kind = "tv"
+title = "Lost"
+season = 1
+episodes = [1, 2]
+
+[[case]]
+path = "Arrested Development - 4x01 - Flight of the Phoenix.mkv"
+kind = "tv"
+title = "Arrested Development"
+season = 4
+episodes = [1]
+
+[[case]]
+path = "Only Murders in the Building S03E10 1080p WEB H264-SuccessfulCrab.mkv"
+kind = "tv"
+title = "Only Murders in the Building"
+season = 3
+episodes = [10]
+group = "SuccessfulCrab"
+
+# A numeric title stays when the file has an episode marker (found by the golden tests).
+[[case]]
+path = "TV/24.S01E01.mkv"
+kind = "tv"
+title = "24"
+season = 1
+episodes = [1]
+title_from_folder = false
+
+[[case]]
+path = "Rick.and.Morty.S07E01.1080p.WEB.H264-NHTFS.mkv"
+kind = "tv"
+title = "Rick and Morty"
+season = 7
+episodes = [1]
+
+# ---------------------------------------------------------------- Anime
+[[case]]
+path = "[SubsPlease] One Piece - 1100 (1080p) [B1C2D3E4].mkv"
+kind = "anime"
+title = "One Piece"
+absolute = [1100]
+group = "SubsPlease"
+crc32 = "B1C2D3E4"
+
+[[case]]
+path = "[Erai-raws] Dandadan - 12 [1080p CR WEB-DL AVC AAC][MultiSub][A1B2C3D4].mkv"
+kind = "anime"
+title = "Dandadan"
+absolute = [12]
+group = "Erai-raws"
+crc32 = "A1B2C3D4"
+
+[[case]]
+path = "[EMBER] Kusuriya no Hitorigoto - 24 [1080p] [Dual Audio HEVC WEBRip].mkv"
+kind = "anime"
+title = "Kusuriya no Hitorigoto"
+absolute = [24]
+group = "EMBER"
+
+[[case]]
+path = "[Anime Time] Steins;Gate - 01 [1080p][HEVC 10bit x265][AAC][Eng Sub].mkv"
+kind = "anime"
+title = "Steins;Gate"
+absolute = [1]
+group = "Anime Time"
+
+[[case]]
+path = "[DB] Cowboy Bebop - 05 [Dual Audio 10bit BD1080p][HEVC-x265].mkv"
+kind = "anime"
+title = "Cowboy Bebop"
+absolute = [5]
+group = "DB"
+
+[[case]]
+path = "[SubsPlease] Re Zero kara Hajimeru Isekai Seikatsu - 51 (1080p) [ABCDEF12].mkv"
+kind = "anime"
+title = "Re Zero kara Hajimeru Isekai Seikatsu"
+absolute = [51]
+
+[[case]]
+path = "[Judas] Vinland Saga S2 - 01.mkv"
+kind = "anime"
+title = "Vinland Saga"
+season = 2
+episodes = [1]
+
+[[case]]
+path = "[Commie] Monogatari Series Second Season - 01 [BD 720p AAC] [12345678].mkv"
+kind = "anime"
+title = "Monogatari Series Second Season"
+absolute = [1]
+crc32 = "12345678"
+
+[[case]]
+path = "Sousou no Frieren - S01E28 [1080p].mkv"
+kind = "tv"
+title = "Sousou no Frieren"
+season = 1
+episodes = [28]
+
+[[case]]
+path = "[SubsPlease] Frieren S01E05 [1080p].mkv"
+kind = "anime"
+title = "Frieren"
+season = 1
+episodes = [5]
+
+[[case]]
+path = "Jujutsu Kaisen - 47 [1080p].mkv"
+kind = "anime"
+title = "Jujutsu Kaisen"
+absolute = [47]
+
+[[case]]
+path = "[HorribleSubs] Boku no Hero Academia - 88 [1080p].mkv"
+kind = "anime"
+title = "Boku no Hero Academia"
+absolute = [88]
+
+[[case]]
+path = "[New-raws] Kaijuu 8-gou - 03 [1080p].mkv"
+kind = "anime"
+title = "Kaijuu 8-gou"
+absolute = [3]
+
+[[case]]
+path = "[SubsPlease] 86 - Eighty Six - 01 (1080p) [ABCD1234].mkv"
+kind = "anime"
+title = "86 - Eighty Six"
+absolute = [1]
+
+[[case]]
+path = "[Group] Gintama° - 05 [720p].mkv"
+kind = "anime"
+title = "Gintama°"
+absolute = [5]
+
+[[case]]
+path = "Dragon Ball Z - 001 - The New Threat.mkv"
+kind = "anime"
+title = "Dragon Ball Z"
+absolute = [1]
+
+[[case]]
+path = "[Erai-raws] Ore dake Level Up na Ken - 12 [1080p][Multiple Subtitle][ABCDEF01].mkv"
+kind = "anime"
+title = "Ore dake Level Up na Ken"
+absolute = [12]
+
+# ---------------------------------------------------------------- Movies
+[[case]]
+path = "Flow.2024.1080p.BluRay.x264.AAC5.1-[YTS.MX].mp4"
+kind = "movie"
+title = "Flow"
+year = 2024
+resolution = "1080p"
+
+[[case]]
+path = "[DB] Perfect Blue [Dual Audio 10bit BD1080p][HEVC-x265].mkv"
+kind = "movie"
+title = "Perfect Blue"
+group = "DB"
+
+[[case]]
+path = "Paprika (2006) [1080p].mkv"
+kind = "movie"
+title = "Paprika"
+year = 2006
+
+[[case]]
+path = "Tokyo.Godfathers.2003.1080p.BluRay.x264-HANDJOB.mkv"
+kind = "movie"
+title = "Tokyo Godfathers"
+year = 2003
+group = "HANDJOB"
+
+[[case]]
+path = "Millennium Actress (2001).mkv"
+kind = "movie"
+title = "Millennium Actress"
+year = 2001
+
+[[case]]
+path = "Everything.Everywhere.All.at.Once.2022.2160p.UHD.BluRay.x265.10bit.HDR.mkv"
+kind = "movie"
+title = "Everything Everywhere All at Once"
+year = 2022
+resolution = "2160p"
+
+[[case]]
+path = "Mission.Impossible.Dead.Reckoning.Part.One.2023.1080p.mkv"
+kind = "movie"
+title = "Mission Impossible Dead Reckoning Part One"
+year = 2023
+
+[[case]]
+path = "Alien.Romulus.2024.1080p.WEBRip.x264.AAC5.1-[YTS.MX].mp4"
+kind = "movie"
+title = "Alien Romulus"
+year = 2024
+
+[[case]]
+path = "Godzilla.Minus.One.2023.JAPANESE.1080p.BluRay.x264.mkv"
+kind = "movie"
+title = "Godzilla Minus One"
+year = 2023
+
+[[case]]
+path = "Blade Runner (1982) Final Cut.mkv"
+kind = "movie"
+title = "Blade Runner"
+year = 1982
+
+[[case]]
+path = "2001.A.Space.Odyssey.1968.1080p.mkv"
+kind = "movie"
+title = "2001 A Space Odyssey"
+year = 1968
+
+[[case]]
+path = "Wall-E.2008.720p.mkv"
+kind = "movie"
+title = "Wall-E"
+year = 2008
+
+[[case]]
+path = "Se7en.1995.1080p.mkv"
+kind = "movie"
+title = "Se7en"
+year = 1995
+
+[[case]]
+path = "The.Batman.2022.IMAX.2160p.mkv"
+kind = "movie"
+title = "The Batman"
+year = 2022
+
+[[case]]
+path = "Movies/Spirited Away (2001)/Spirited Away (2001).mkv"
+kind = "movie"
+title = "Spirited Away"
+year = 2001
+
+[[case]]
+path = "Pulp Fiction (1994) [1080p] [BluRay] [5.1] [YTS.MX].mp4"
+kind = "movie"
+title = "Pulp Fiction"
+year = 1994
+group = "YTS.MX"
+
+[[case]]
+path = "Dune.Part.Two.2024.1080p.WEB-DL.DDP5.1.Atmos.H.264-FLUX.mkv"
+kind = "movie"
+title = "Dune Part Two"
+year = 2024
+group = "FLUX"
+
+[[case]]
+path = "Interstellar.2014.mkv"
+kind = "movie"
+title = "Interstellar"
+year = 2014
+
+# ... or a year.
+[[case]]
+path = "Movies/1917.2019.1080p.mkv"
+kind = "movie"
+title = "1917"
+year = 2019
+absolute = []
+title_from_folder = false
+
+[[case]]
+path = "Movies/Arrival (2016)/main.mkv"
+kind = "movie"
+title = "Arrival"
+year = 2016
+
+# ---------------------------------------------------------------- Manga
+[[case]]
+path = "Frieren - Beyond Journey's End v01 (2021) (Digital) (1r0n).cbz"
+kind = "manga"
+title = "Frieren - Beyond Journey's End"
+volume = 1
+
+[[case]]
+path = "Jujutsu Kaisen v24 (2024) (Digital) (LuCaZ).cbz"
+kind = "manga"
+title = "Jujutsu Kaisen"
+volume = 24
+
+[[case]]
+path = "One Piece c1100.cbz"
+kind = "manga"
+title = "One Piece"
+chapter = 1100
+
+[[case]]
+path = "Kingdom Chapter 800.cbz"
+kind = "manga"
+title = "Kingdom"
+chapter = 800
+
+[[case]]
+path = "Blue Lock 250.cbz"
+kind = "manga"
+title = "Blue Lock"
+chapter = 250
+
+[[case]]
+path = "Solo Leveling v01.epub"
+kind = "manga"
+title = "Solo Leveling"
+volume = 1
+
+[[case]]
+path = "[Kaguya Scans] Oshi no Ko c001.cbz"
+kind = "manga"
+title = "Oshi no Ko"
+chapter = 1
+group = "Kaguya Scans"
+
+[[case]]
+path = "Berserk/Berserk v42.cbz"
+kind = "manga"
+title = "Berserk"
+volume = 42
+
+[[case]]
+path = "Dandadan/Chapter 150.cbz"
+kind = "manga"
+title = "Dandadan"
+chapter = 150
+
+[[case]]
+path = "Vinland Saga Vol.14.cbz"
+kind = "manga"
+title = "Vinland Saga"
+volume = 14
+
+[[case]]
+path = "Yotsuba&! v15.cbz"
+kind = "manga"
+title = "Yotsuba&!"
+volume = 15
+
+[[case]]
+path = "Spy x Family v12 (2024).cbz"
+kind = "manga"
+title = "Spy x Family"
+volume = 12
+
+# ---------------------------------------------------------------- Comics
+[[case]]
+path = "Batman #125 (2022).cbz"
+kind = "comic"
+title = "Batman"
+issue = 125
+year = 2022
+
+[[case]]
+path = "Saga 066 (2023) (Digital) (Zone-Empire).cbz"
+kind = "comic"
+title = "Saga"
+issue = 66
+year = 2023
+
+[[case]]
+path = "Amazing Spider-Man 001 (2022) (Digital).cbz"
+kind = "comic"
+title = "Amazing Spider-Man"
+issue = 1
+
+[[case]]
+path = "Absolute Batman 001 (2024) (Webrip) (The Last Kryptonian-DCP).cbz"
+kind = "comic"
+title = "Absolute Batman"
+issue = 1
+year = 2024
+
+[[case]]
+path = "X-Men '97 001 (2024).cbz"
+kind = "comic"
+title = "X-Men '97"
+issue = 1
+
+[[case]]
+path = "Transformers 012 (2024).cbr"
+kind = "comic"
+title = "Transformers"
+issue = 12
+
+[[case]]
+path = "Batman - The Long Halloween (1996).cbz"
+kind = "comic"
+title = "Batman - The Long Halloween"
+year = 1996
+
+[[case]]
+path = "Detective Comics 1000 (2019).cbz"
+kind = "comic"
+title = "Detective Comics"
+issue = 1000
+
+[[case]]
+path = "Comics/Hellboy (1994)/Hellboy 002.cbz"
+kind = "comic"
+title = "Hellboy"
+issue = 2
+year = 1994
