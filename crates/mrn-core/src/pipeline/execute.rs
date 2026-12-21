@@ -137,12 +137,18 @@ impl Engine {
         if !comicinfo::supported(target) {
             return Ok(Some("ComicInfo.xml can only be embedded in .cbz files; skipped others".into()));
         }
+        let reader = if self.preset(opts) == "komga" {
+            comicinfo::Reader::Komga
+        } else {
+            comicinfo::Reader::Kavita
+        };
         let xml = comicinfo::build(
             item.kind,
             &m.candidate,
             &item.info,
             item.issue.as_ref(),
             m.book.as_deref(),
+            reader,
         );
         let id = history.start_op(batch, OpKind::Embed, None, target)?;
         match comicinfo::inject(target, &xml) {

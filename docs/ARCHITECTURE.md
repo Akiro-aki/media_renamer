@@ -24,6 +24,18 @@ roadmap, see [DEVELOPMENT.md](DEVELOPMENT.md). For user docs, see the [README](.
 Both front ends are thin. They call the same `Engine` methods and show the
 same `preview::Preview`; they differ only in their `Chooser`.
 
+### Episode order
+
+`general.episode_order` (`aired`, `dvd`, `absolute`; `--order` for one run) picks the
+numbering files are read in. TMDB keeps other orders as episode groups: the largest
+group of type 3 (DVD) renumbers seasons and episodes (a group named like "Specials"
+is season 0), type 2 (absolute) only replaces the absolute numbers. TheTVDB has a
+`dvd` season type; its default list already carries absolute numbers. When the show
+has no such order, the aired list is used and `SeriesInfo.notes` says so; the
+pipeline turns notes into warnings. Titles always come from the aired list, which is
+in the configured language. `General::override_for_run` applies `--order`,
+`--title` and `--lang` before the engine is built, in both front ends.
+
 ### The GUI (`mrn-gui`)
 
 - iced 0.14 (Elm-style: `update`/`view`), file pickers through the XDG desktop portal (`rfd`
@@ -384,6 +396,12 @@ chapters it hosts, so licensed series often have few.
 
 ComicInfo is embedded only with `move` or `copy`, only into `.cbz`/`.zip`.
 So are covers.
+The two servers read the numbers differently (`comicinfo::Reader`, picked from the
+preset): Kavita takes `Volume` as the book's volume and `Number` as a chapter;
+Komga appends `Volume` to the series title and numbers books by `Number`. So with
+the `komga` preset a volume file gets `<Number>` (its chapter or issue if it has
+one) and no `<Volume>`. Both were checked by scanning mrn's output with real Kavita
+and Komga servers (2026-12-21).
 From the series details it adds `LocalizedSeries` (the English title when it
 differs; a Kavita extension that Komga ignores), `Count` (total volumes, or
 chapters for chapter files, only for finished series), `Writer`, `Penciller`,
@@ -417,8 +435,9 @@ fails and the existing file stays.
 
 | Suite | What |
 |---|---|
-| unit tests (74, plus 1 ignored live AniList test) in `mrn-core/src/**` | template, sanitize, presets, matcher, ops (incl. chain renames, replace via trash), history (incl. trash restore, ComicInfo and cover revert, migration), trash, cache, http (wiremock, incl. unreachable-host skip), each provider (wiremock, several on trimmed real responses in `tests/fixtures/`), extras (incl. Komga sidecars), nfo, comicinfo, cover (Kavita's cover-name cases), scan, config template |
+| unit tests (84, plus 1 ignored live AniList test) in `mrn-core/src/**` | template, sanitize, presets, matcher, ops (incl. chain renames, replace via trash), history (incl. trash restore, ComicInfo and cover revert, migration), trash, cache, http (wiremock, incl. unreachable-host skip), each provider (wiremock, several on trimmed real responses in `tests/fixtures/`), extras (incl. Komga sidecars), nfo, comicinfo, cover (Kavita's cover-name cases), scan, config template |
 | `mrn-core/tests/parser_corpus.rs` | 157 filename cases from `fixtures/filenames.toml` |
+| `mrn-core/tests/live_fixtures.rs` (4) | real AniList and MangaDex responses (`fixtures/live/`, recorded with `capture.py`) through the parser and matcher: first season wins, `SPY×FAMILY` from "Spy x Family", light novels left out, MangaDex romanized titles and covers |
 | `mrn-core/tests/pipeline.rs` (15) | full TV + movie + anime (AniList→TMDB cross-ref) flow with nfo, execute, undo; uncertain match fail/ask/search; `--id` and `--offline`; provider order and cross-site ids; MAL fallbacks and episode titles without a TMDB key; later seasons via the sequel chain; manga falling back to MangaBaka; ComicInfo details then undo; Kavita embedded covers and Komga sidecars then undo; TheTVDB first for anime episode titles with TMDB filling gaps; one search for a show's dated and undated files; "match again" and remembered picks |
 | `mrn-cli/tests/cli.rs` (7) | real binary in isolated XDG dirs: rename/history/undo, `--conflict override` → trash → undo, `--yes` needed without a TTY, missing TMDB key message, config init/show masking, info, bad template, completions/man |
 | `mrn-cli/tests/golden.rs` (5) | golden files in `mrn-cli/tests/golden/`: every corpus name through `rename -n --offline --json` (full JSON for jellyfin, one line per file for plex, kodi, anime, kavita, komga and in place), `info --json`, `history --json` before and after undo. Temp paths become `$HOME`, `created` becomes 0. Rewrite after an intended change with `MRN_BLESS=1 cargo test -p mrn-cli --test golden` and review the diff |

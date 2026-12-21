@@ -126,9 +126,29 @@ phase 2 rebuilt GUI, phase 3 finish v1 (live checks), phase 4 ship v1.0 (PKGBUIL
   light, were rendered and reviewed. The window opens and runs with temporary XDG folders; the
   new flows (leave out, match again, settings save) were not clicked through by hand.
 
+### Session 6, continued: revamp phase 3, live checks and v1 features (branch `revamp-phase3`, on top of phase 2)
+
+- No API keys on the machine, so TMDB, TheTVDB and ComicVine are still unchecked live.
+  Jikan and `api.mangabaka.org` time out from this network (TCP connect), so they are too.
+  (`api.mangabaka.dev` now only answers that it moved to `.org`; the code already uses `.org`.)
+- Live: AniList (anime and manga, all three title languages) and MangaDex matched every test
+  name at 100%. Their real responses are saved in `crates/mrn-core/tests/fixtures/live/` and
+  replayed by `tests/live_fixtures.rs`.
+- **Real Komga scan found a bug:** ComicInfo's `<Volume>` made Komga title the series "Berserk (2)"
+  and number books by sort order. Fixed with `comicinfo::Reader` (the `komga` preset writes the
+  volume as `<Number>`); a fresh Komga then showed the right titles, numbers, ComicInfo metadata,
+  sidecar book covers and series covers.
+- Real Kavita scan: volumes, summary, writers, genres, tags, year, `LocalizedSeries` and the
+  embedded cover (pixel-compared with `!cover.jpg`) all correct. The cover counts as a page.
+- The terminal picker was driven in a real pseudo-terminal: pick, search with another title, skip.
+  The question after a search now names the typed title (it showed the file's).
+- New: episode order (`--order aired|dvd|absolute`, `general.episode_order`; TMDB episode groups,
+  TheTVDB's `dvd` season type, a warning when a show has no such order), per-run `--title` and
+  `--lang`, and the same in the GUI (Rename options, Settings → Metadata).
+
 ### Verified
 
-- `cargo test --workspace` passes: 79 core unit tests (plus 1 ignored live AniList test), the corpus (157 cases), 15 pipeline integration tests, 7 CLI tests, 5 golden tests and 1 GUI worker test (plus an ignored GUI snapshot test).
+- `cargo test --workspace` passes: 84 core unit tests (plus 1 ignored live AniList test), the corpus (157 cases), 4 recorded-response tests, 15 pipeline integration tests, 7 CLI tests, 5 golden tests and 1 GUI worker test (plus an ignored GUI snapshot test).
 - **Override → trash → undo on NTFS** (2026-11-01): debug binary, library on the fuseblk `/mnt/shared` mount.
   The replaced file went to `/mnt/shared/.Trash-1000` with a mount-relative `Path=`; undo restored both files and
   removed the trash entry. The home-trash path is covered by a CLI test.
@@ -152,7 +172,7 @@ phase 2 rebuilt GUI, phase 3 finish v1 (live checks), phase 4 ship v1.0 (PKGBUIL
 
 1. **TMDB against the real API** (movies, TV, and anime episode titles). No key was available, so only wiremock tests cover it. Response shapes follow the TMDB v3 docs.
 2. **ComicVine against the real API** (needs a key). Same situation.
-3. **The interactive picker** (`ui.rs::prompt`) in a real terminal. Only the `Chooser` logic is tested, with a scripted chooser.
+3. ~~**The interactive picker** in a real terminal~~ (2026-12-21, driven through a pty: pick, search, skip).
 4. **The GUI by hand** (and again since the job became a stream and the phase 2 rebuild, 2026-12-21). Checked: headless snapshots of every screen (dark and light), the worker
    test (preview → apply → undo, cancel), and that the window opens on Hyprland from the
    container-built AppImage via `mrn gui` and via a no-terminal launch. Not checked: the
@@ -162,7 +182,10 @@ phase 2 rebuilt GUI, phase 3 finish v1 (live checks), phase 4 ship v1.0 (PKGBUIL
 7. **Jikan (MAL) against the real API.** `api.jikan.moe` was unreachable in both sessions (it refused
    connections on 2026-11-02 while other hosts worked); only wiremock tests built from Jikan's
    OpenAPI spec cover it.
-8. **A real Kavita and Komga scan** showing the new ComicInfo fields and the covers.
+8. ~~**A real Kavita and Komga scan**~~ (2026-12-21, in containers; found and fixed the Komga `Volume` bug).
+10. **MangaBaka against the real API**: `api.mangabaka.org` timed out from this machine on 2026-12-21.
+11. **Episode order against the real APIs**: TMDB episode groups and TheTVDB's `dvd` season type
+    follow their docs and wiremock tests only (both need keys).
 9. **TheTVDB against the real API** (needs a key). Built from its OpenAPI spec (4.7.10): the
    episodes response is read from `data.series.episodes` or `data.episodes`: the spec's schema for
    that endpoint lists only `series`, which may not match what the API really sends.

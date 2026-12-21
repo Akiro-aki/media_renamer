@@ -8,11 +8,11 @@ use std::path::PathBuf;
 use iced::widget::{Column, button, column, container, row, scrollable, space, text};
 use iced::{Center, Element, Fill, Font, Task};
 use mrn_core::MediaKind;
-use mrn_core::config::{Config, Edit, OrderList, ProviderOrder, TomlArray, TomlValue, save_values};
+use mrn_core::config::{Config, Edit, OrderList, ProviderOrder, TomlArray, TomlValue, normalize_language, save_values};
 use mrn_core::format::presets::PRESETS;
 use mrn_core::providers::Source;
 
-use crate::rename::{capitalize, kind_label};
+use crate::rename::{ORDERS, OrderOpt, TITLES, TitleOpt, capitalize, kind_label};
 use crate::theme;
 use crate::widgets::{BOLD, check, dim, heading, input, panel, select, title};
 use crate::worker::blocking;
@@ -24,6 +24,9 @@ pub enum Msg {
     FolderPicked(MediaKind, Option<PathBuf>),
     Preset(PresetOpt),
     Template(MediaKind, String),
+    Language(String),
+    Title(TitleOpt),
+    Order(OrderOpt),
     Up(OrderList, usize),
     Down(OrderList, usize),
     Remove(OrderList, usize),
@@ -90,6 +93,9 @@ struct Values {
     folders: [String; 5],
     preset: String,
     templates: [String; 5],
+    language: String,
+    title: TitleOpt,
+    episode_order: OrderOpt,
     order: ProviderOrder,
     tmdb: String,
     comicvine: String,
@@ -104,6 +110,9 @@ impl Values {
             folders: per(&|k| c.output.get(k).map(|p| p.display().to_string())),
             preset: c.general.preset.clone(),
             templates: per(&|k| c.format.get(k).cloned()),
+            language: c.general.language.clone(),
+            title: TitleOpt(c.general.anime_title),
+            episode_order: OrderOpt(c.general.episode_order),
             order: c.providers.clone(),
             tmdb: c.api.tmdb.clone().unwrap_or_default(),
             comicvine: c.api.comicvine.clone().unwrap_or_default(),
@@ -155,6 +164,16 @@ impl Values {
         }
         if self.preset != old.preset {
             e.push(("general", "preset", Some(self.preset.as_str().into())));
+        }
+        if self.language != old.language {
+            let code = normalize_language(&self.language).unwrap_or_else(|_| self.language.trim().to_string());
+            e.push(("general", "language", Some(code.into())));
+        }
+        if self.title != old.title {
+            e.push(("general", "anime_title", Some(self.title.0.as_str().into())));
+        }
+        if self.episode_order != old.episode_order {
+            e.push(("general", "episode_order", Some(self.episode_order.0.as_str().into())));
         }
         for l in OrderList::ALL {
             if self.order.get(l) != old.order.get(l) {
@@ -251,6 +270,9 @@ impl State {
                 self.edit.templates[idx(k)] = t;
                 self.update_samples();
             }
+            Msg::Language(l) => self.edit.language = l,
+            Msg::Title(t) => self.edit.title = t,
+            Msg::Order(o) => self.edit.episode_order = o,
             Msg::Up(l, i) => {
                 let list = self.edit.list_mut(l);
                 if i > 0 && i < list.len() {
@@ -289,6 +311,10 @@ impl State {
                 };
                 if let Err(e) = self.edit.order.validate() {
                     self.message = Some(Err(e));
+                    return Task::none();
+                }
+                if let Err(e) = normalize_language(&self.edit.language) {
+                    self.message = Some(Err(format!("{e:#}")));
                     return Task::none();
                 }
                 let edits = self.edit.edits(&self.saved);
@@ -347,6 +373,7 @@ impl State {
             row![title("Settings"), save].align_y(Center),
             self.view_folders(),
             self.view_naming(),
+            self.view_metadata(),
             self.view_order(),
             self.view_keys(),
             self.view_file(),
@@ -416,6 +443,37 @@ impl State {
              {abs} absolute number, {vol} {ch} {issue}. [ … ] is left out when a field inside is missing.",
         ));
         panel(c)
+    }
+
+    fn view_metadata(&self) -> Element<'_, Msg> {
+        let label = |s: &'static str| text(s).size(14).width(170);
+        panel(
+            column![
+                heading("Metadata"),
+                row![
+                    label("Language"),
+                    input("en-US", &self.edit.language).on_input(Msg::Language).width(120),
+                    dim("For TMDB titles and TheTVDB episode names, e.g. de or pt-BR."),
+                ]
+                .spacing(8)
+                .align_y(Center),
+                row![
+                    label("Anime and manga titles"),
+                    select(TITLES, Some(self.edit.title), Msg::Title).width(160),
+                    dim("Romaji: Sousou no Frieren. English: Frieren: Beyond Journey’s End."),
+                ]
+                .spacing(8)
+                .align_y(Center),
+                row![
+                    label("Episode order"),
+                    select(ORDERS, Some(self.edit.episode_order), Msg::Order).width(160),
+                    dim("Which numbering your files follow. DVD suits some box sets; absolute counts across seasons."),
+                ]
+                .spacing(8)
+                .align_y(Center),
+            ]
+            .spacing(10),
+        )
     }
 
     fn view_order(&self) -> Element<'_, Msg> {
@@ -531,7 +589,7 @@ impl State {
             column![
                 heading("Configuration file"),
                 text(path).size(13).font(Font::MONOSPACE),
-                dim("Everything above is saved here, with its comments kept. Language, title language and other defaults are edited in the file."),
+                dim("Everything above is saved here, with its comments kept. Other defaults (threshold, concurrency, cache time) are edited in the file."),
                 button("Open in editor").style(theme::secondary).on_press(Msg::OpenConfig),
             ]
             .spacing(8),

@@ -219,7 +219,12 @@ impl<'a> Run<'a> {
             .await;
         for (gi, result) in results {
             match result {
-                Ok(Some(s)) => {
+                Ok(Some(mut s)) => {
+                    for note in std::mem::take(&mut s.notes) {
+                        if !self.warnings.contains(&note) {
+                            self.warnings.push(note);
+                        }
+                    }
                     if let Some(m) = self.matched_mut(gi) {
                         m.series = Some(Arc::new(s));
                     }

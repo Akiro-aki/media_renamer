@@ -81,6 +81,14 @@ impl State {
                 self.conflict = c;
                 self.invalidate();
             }
+            Msg::Order(o) => {
+                self.order = o;
+                self.invalidate();
+            }
+            Msg::Title(t) => {
+                self.title = t;
+                self.invalidate();
+            }
             Msg::Toggle(flag, on) => {
                 let slot = match flag {
                     Flag::Recursive => &mut self.recursive,

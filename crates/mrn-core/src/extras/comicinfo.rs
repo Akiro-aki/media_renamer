@@ -16,6 +16,17 @@ use crate::providers::{BookDetails, Candidate, Issue, Role};
 
 const ENTRY: &str = "ComicInfo.xml";
 
+/// Which server reads the file. They read `Volume` differently: Kavita takes
+/// it as the book's volume (and `Number` as a chapter), while Komga takes it
+/// as the volume of a comic run and appends it to the series title
+/// ("Berserk (2)"), numbering books by `Number` alone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Reader {
+    /// Kavita, and readers that follow the schema the same way.
+    Kavita,
+    Komga,
+}
+
 /// Element order follows the ComicInfo v2.1 schema. `LocalizedSeries` is a
 /// Kavita extension (Komga ignores unknown elements); it goes after `Series`
 /// as in Kavita's own model.
@@ -25,15 +36,22 @@ pub fn build(
     info: &ParsedInfo,
     issue: Option<&Issue>,
     details: Option<&BookDetails>,
+    reader: Reader,
 ) -> String {
     let mut x = Xml::new(
         "ComicInfo",
         " xmlns:xsd=\"http://www.w3.org/2001/XMLSchema\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"",
     );
-    let number = match kind {
+    let mut number = match kind {
         MediaKind::Comic => info.issue,
         _ => info.chapter,
     };
+    let mut volume = info.volume;
+    if reader == Reader::Komga {
+        // A volume file is book N of the series; the volume never goes in.
+        number = number.or(volume);
+        volume = None;
+    }
     let (year, month, day) = issue
         .and_then(|i| i.cover_date.as_deref())
         .map(split_date)
@@ -70,7 +88,7 @@ pub fn build(
         .el("LocalizedSeries", localized)
         .el("Number", number.map(|n| format_number(n, 0)))
         .el("Count", count.map(|n| n.to_string()))
-        .el("Volume", info.volume.map(|v| format_number(v, 0)))
+        .el("Volume", volume.map(|v| format_number(v, 0)))
         .el(
             "Summary",
             issue.and_then(|i| i.summary.as_ref()).or(c.overview.as_ref()),
@@ -261,7 +279,7 @@ mod tests {
             cover_date: Some("2012-03-01".into()),
             ..Default::default()
         };
-        let xml = build(MediaKind::Comic, &c, &info, Some(&issue), None);
+        let xml = build(MediaKind::Comic, &c, &info, Some(&issue), None, Reader::Kavita);
         assert!(xml.contains("<Number>1</Number>"));
         assert!(xml.contains("<Month>3</Month>"));
         assert!(!xml.contains("<Manga>"));
@@ -313,7 +331,7 @@ mod tests {
             volume: Some(3.0),
             ..Default::default()
         };
-        let xml = build(MediaKind::Manga, &c, &vol, None, Some(&d));
+        let xml = build(MediaKind::Manga, &c, &vol, None, Some(&d), Reader::Kavita);
         for want in [
             "<LocalizedSeries>Frieren: Beyond Journey&apos;s End</LocalizedSeries>",
             "<Count>15</Count>",
@@ -337,17 +355,31 @@ mod tests {
             chapter: Some(12.0),
             ..Default::default()
         };
-        assert!(build(MediaKind::Manga, &c, &ch, None, Some(&d)).contains("<Count>147</Count>"));
+        assert!(build(MediaKind::Manga, &c, &ch, None, Some(&d), Reader::Kavita).contains("<Count>147</Count>"));
         // Without details nothing new appears, and an English title equal to
         // the title isn't repeated.
         let same = Candidate {
             english_title: Some("sousou no frieren".into()),
             ..c.clone()
         };
-        let xml = build(MediaKind::Manga, &same, &vol, None, None);
+        let xml = build(MediaKind::Manga, &same, &vol, None, None, Reader::Kavita);
         for absent in ["LocalizedSeries", "Count", "Writer", "Tags", "AgeRating"] {
             assert!(!xml.contains(absent), "{absent} in\n{xml}");
         }
+
+        // Komga numbers books by Number and would put a Volume into the series
+        // title ("Sousou no Frieren (3)"), as a real scan showed.
+        let komga = build(MediaKind::Manga, &c, &vol, None, Some(&d), Reader::Komga);
+        assert!(komga.contains("<Number>3</Number>") && !komga.contains("<Volume>"), "{komga}");
+        let both = ParsedInfo {
+            volume: Some(3.0),
+            chapter: Some(21.0),
+            ..Default::default()
+        };
+        let komga = build(MediaKind::Manga, &c, &both, None, None, Reader::Komga);
+        assert!(komga.contains("<Number>21</Number>") && !komga.contains("<Volume>"), "{komga}");
+        let kavita = build(MediaKind::Manga, &c, &vol, None, None, Reader::Kavita);
+        assert!(kavita.contains("<Volume>3</Volume>") && !kavita.contains("<Number>"), "{kavita}");
     }
 
     #[test]

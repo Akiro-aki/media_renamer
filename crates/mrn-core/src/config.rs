@@ -47,6 +47,8 @@ pub struct General {
     pub threshold: f64,
     /// Which AniList title to name anime and manga by.
     pub anime_title: TitlePreference,
+    /// Which episode order file numbers follow (TV and anime).
+    pub episode_order: EpisodeOrder,
     /// Strip characters Windows/SMB can't store (`?*"<>|\`).
     pub windows_safe: bool,
     /// How long provider responses stay cached.
@@ -64,6 +66,7 @@ impl Default for General {
             conflict: Conflict::Skip,
             threshold: crate::matcher::DEFAULT_THRESHOLD,
             anime_title: TitlePreference::Romaji,
+            episode_order: EpisodeOrder::Aired,
             windows_safe: true,
             cache_ttl_hours: 72,
             concurrency: 4,
@@ -78,6 +81,101 @@ pub enum TitlePreference {
     Romaji,
     English,
     Native,
+}
+
+impl General {
+    /// One run's choices over the config's: title language, episode order and
+    /// metadata language (`de`, `de-DE`; normalised to `de-DE` casing).
+    pub fn override_for_run(
+        &mut self,
+        title: Option<TitlePreference>,
+        order: Option<EpisodeOrder>,
+        language: Option<&str>,
+    ) -> Result<()> {
+        if let Some(t) = title {
+            self.anime_title = t;
+        }
+        if let Some(o) = order {
+            self.episode_order = o;
+        }
+        if let Some(l) = language {
+            self.language = normalize_language(l)?;
+        }
+        Ok(())
+    }
+}
+
+/// `de` or `de-DE` (any casing) → `de` / `de-DE`; anything else is an error.
+pub fn normalize_language(s: &str) -> Result<String> {
+    let s = s.trim();
+    let (lang, region) = match s.split_once(['-', '_']) {
+        Some((l, r)) => (l, Some(r)),
+        None => (s, None),
+    };
+    let letters = |x: &str| x.len() == 2 && x.chars().all(|c| c.is_ascii_alphabetic());
+    if !letters(lang) || region.is_some_and(|r| !letters(r)) {
+        bail!("'{s}' is not a language code like en, de or pt-BR");
+    }
+    Ok(match region {
+        Some(r) => format!("{}-{}", lang.to_ascii_lowercase(), r.to_ascii_uppercase()),
+        None => lang.to_ascii_lowercase(),
+    })
+}
+
+/// The episode order that file numbers follow. Most releases use the aired
+/// order; some box sets follow the DVD order, and some anime count every
+/// episode from 1 across seasons.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum EpisodeOrder {
+    #[default]
+    Aired,
+    Dvd,
+    Absolute,
+}
+
+impl EpisodeOrder {
+    pub const ALL: [EpisodeOrder; 3] = [EpisodeOrder::Aired, EpisodeOrder::Dvd, EpisodeOrder::Absolute];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            EpisodeOrder::Aired => "aired",
+            EpisodeOrder::Dvd => "dvd",
+            EpisodeOrder::Absolute => "absolute",
+        }
+    }
+}
+
+impl std::str::FromStr for EpisodeOrder {
+    type Err = String;
+    fn from_str(s: &str) -> Result<Self, String> {
+        EpisodeOrder::ALL
+            .into_iter()
+            .find(|o| o.as_str().eq_ignore_ascii_case(s))
+            .ok_or_else(|| format!("unknown episode order '{s}' (aired, dvd, absolute)"))
+    }
+}
+
+impl TitlePreference {
+    pub const ALL: [TitlePreference; 3] = [TitlePreference::Romaji, TitlePreference::English, TitlePreference::Native];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            TitlePreference::Romaji => "romaji",
+            TitlePreference::English => "english",
+            TitlePreference::Native => "native",
+        }
+    }
+}
+
+impl std::str::FromStr for TitlePreference {
+    type Err = String;
+    fn from_str(s: &str) -> Result<Self, String> {
+        TitlePreference::ALL
+            .into_iter()
+            .find(|o| o.as_str().eq_ignore_ascii_case(s))
+            .ok_or_else(|| format!("unknown title language '{s}' (romaji, english, native)"))
+    }
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -523,6 +621,22 @@ mod tests {
 #[cfg(test)]
 mod save_tests {
     use super::*;
+
+    #[test]
+    fn run_overrides_and_language_codes() {
+        let mut g = General::default();
+        g.override_for_run(Some(TitlePreference::English), Some(EpisodeOrder::Dvd), Some("pt_br"))
+            .unwrap();
+        assert_eq!((g.anime_title, g.episode_order, g.language.as_str()), (TitlePreference::English, EpisodeOrder::Dvd, "pt-BR"));
+        assert_eq!(normalize_language("DE").unwrap(), "de");
+        for bad in ["german", "d", "de-DEU", "12"] {
+            assert!(normalize_language(bad).is_err(), "{bad}");
+        }
+        assert_eq!("DVD".parse::<EpisodeOrder>().unwrap(), EpisodeOrder::Dvd);
+        assert!("broadcast".parse::<EpisodeOrder>().is_err());
+        let c: Config = toml::from_str("[general]\nepisode_order = \"absolute\"").unwrap();
+        assert_eq!(c.general.episode_order, EpisodeOrder::Absolute);
+    }
 
     #[test]
     fn save_values_edits_and_removes_keeping_comments() {

@@ -217,6 +217,7 @@ pub(super) fn merge_series(mut primary: SeriesInfo, extra: SeriesInfo) -> Series
         primary.season_posters.entry(season).or_insert(poster);
     }
     primary.single_entry &= extra.single_entry;
+    primary.notes.extend(extra.notes);
     primary
 }
 

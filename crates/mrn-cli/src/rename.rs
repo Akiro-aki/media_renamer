@@ -28,8 +28,15 @@ fn apply_match_args(opts: &mut Options, m: &MatchArgs) {
     }
 }
 
+/// The config with this run's title, order and language choices.
+fn load_config(config_path: Option<&Path>, m: &MatchArgs) -> Result<Config> {
+    let mut config = Config::load(config_path)?;
+    config.general.override_for_run(m.title, m.order, m.lang.as_deref())?;
+    Ok(config)
+}
+
 pub async fn run(args: RenameArgs, config_path: Option<&Path>) -> Result<ExitCode> {
-    let config = Config::load(config_path)?;
+    let config = load_config(config_path, &args.matching)?;
     let mut opts = Options::from_config(&config);
     apply_match_args(&mut opts, &args.matching);
     opts.format = args.format.clone();
@@ -216,7 +223,7 @@ fn shell_join(args: impl Iterator<Item = String>) -> String {
 }
 
 pub async fn info(args: InfoArgs, config_path: Option<&Path>) -> Result<ExitCode> {
-    let config = Config::load(config_path)?;
+    let config = load_config(config_path, &args.matching)?;
     let mut opts = Options::from_config(&config);
     apply_match_args(&mut opts, &args.matching);
     opts.interactive = false;

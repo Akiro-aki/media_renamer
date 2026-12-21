@@ -25,6 +25,8 @@ conflict = "skip"
 threshold = 0.85
 # Anime/manga title language: romaji, english, native
 anime_title = "romaji"
+# Episode order file numbers follow: aired, dvd (box sets), absolute (one count across seasons)
+episode_order = "aired"
 # Strip characters Windows/SMB shares can't store
 windows_safe = true
 cache_ttl_hours = 72

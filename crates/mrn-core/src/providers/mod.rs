@@ -188,6 +188,9 @@ pub struct SeriesInfo {
     /// The list covers one AniList/MAL-style entry: a single season, numbered
     /// from 1. Only files without a season or with season 1 use it.
     pub single_entry: bool,
+    /// Things the user should know about this list, such as a requested
+    /// episode order that wasn't available.
+    pub notes: Vec<String>,
 }
 
 impl SeriesInfo {
@@ -351,11 +354,10 @@ impl Providers {
     pub fn new(config: &Config, http: Arc<Http>) -> Providers {
         Providers {
             tmdb: config.api.tmdb.as_ref().map(|key| {
-                Arc::new(tmdb::Tmdb::new(
-                    http.clone(),
-                    key.clone(),
-                    config.general.language.clone(),
-                ))
+                Arc::new(
+                    tmdb::Tmdb::new(http.clone(), key.clone(), config.general.language.clone())
+                        .with_order(config.general.episode_order),
+                )
             }),
             anilist: Arc::new(anilist::Anilist::new(
                 http.clone(),
@@ -373,12 +375,10 @@ impl Providers {
                 .as_ref()
                 .map(|key| Arc::new(comicvine::ComicVine::new(http.clone(), key.clone()))),
             tvdb: config.api.tvdb.as_ref().map(|key| {
-                Arc::new(tvdb::Tvdb::new(
-                    http.clone(),
-                    key.clone(),
-                    config.api.tvdb_pin.clone(),
-                    &config.general.language,
-                ))
+                Arc::new(
+                    tvdb::Tvdb::new(http.clone(), key.clone(), config.api.tvdb_pin.clone(), &config.general.language)
+                        .with_order(config.general.episode_order),
+                )
             }),
         }
     }
