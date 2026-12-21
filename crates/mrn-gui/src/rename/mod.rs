@@ -10,7 +10,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use mrn_core::MediaKind;
-use mrn_core::config::{Config, expand_tilde};
+use mrn_core::config::{Config, EpisodeOrder, TitlePreference, expand_tilde};
 use mrn_core::format::presets::PRESETS;
 use mrn_core::history::History;
 use mrn_core::ops::{Action, Conflict};
@@ -91,6 +91,44 @@ impl fmt::Display for ConflictOpt {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct OrderOpt(pub EpisodeOrder);
+
+pub const ORDERS: [OrderOpt; 3] = [
+    OrderOpt(EpisodeOrder::Aired),
+    OrderOpt(EpisodeOrder::Dvd),
+    OrderOpt(EpisodeOrder::Absolute),
+];
+
+impl fmt::Display for OrderOpt {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self.0 {
+            EpisodeOrder::Aired => "As aired",
+            EpisodeOrder::Dvd => "DVD",
+            EpisodeOrder::Absolute => "Absolute",
+        })
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TitleOpt(pub TitlePreference);
+
+pub const TITLES: [TitleOpt; 3] = [
+    TitleOpt(TitlePreference::Romaji),
+    TitleOpt(TitlePreference::English),
+    TitleOpt(TitlePreference::Native),
+];
+
+impl fmt::Display for TitleOpt {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self.0 {
+            TitlePreference::Romaji => "Romaji",
+            TitlePreference::English => "English",
+            TitlePreference::Native => "Native",
+        })
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FormatOpt {
     Config,
@@ -163,6 +201,8 @@ pub enum Msg {
     Template(String),
     Action(ActionOpt),
     Conflict(ConflictOpt),
+    Order(OrderOpt),
+    Title(TitleOpt),
     Toggle(Flag, bool),
     ShowOptions(bool),
     Preview,
@@ -201,6 +241,8 @@ pub struct State {
     template: String,
     action: ActionOpt,
     conflict: ConflictOpt,
+    order: OrderOpt,
+    title: TitleOpt,
     recursive: bool,
     offline: bool,
     nfo: bool,
@@ -245,6 +287,8 @@ impl State {
             template: saved.template,
             action: ActionOpt(saved.action.unwrap_or(config.general.action)),
             conflict: ConflictOpt(saved.conflict.unwrap_or(config.general.conflict)),
+            order: OrderOpt(saved.order.unwrap_or(config.general.episode_order)),
+            title: TitleOpt(saved.title.unwrap_or(config.general.anime_title)),
             recursive: saved.recursive,
             offline: saved.offline,
             nfo: saved.nfo.unwrap_or(config.extras.nfo),
@@ -286,6 +330,8 @@ impl State {
             comicinfo: Some(self.comicinfo),
             embed_cover: Some(self.embed_cover),
             clean: self.clean,
+            order: Some(self.order.0),
+            title: Some(self.title.0),
         }
     }
 
@@ -334,6 +380,8 @@ impl State {
             comicinfo: self.comicinfo,
             embed_cover: self.embed_cover,
             clean: self.clean,
+            order: Some(self.order.0),
+            title: Some(self.title.0),
             overrides: self.overrides.clone(),
         }
     }

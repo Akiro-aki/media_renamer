@@ -237,7 +237,8 @@ async fn uncertain_matches_ask_or_fail() {
     opts.interactive = true;
     let mut chooser = Scripted(vec![Choice::Search("Dune".into()), Choice::Pick(0)], vec![]);
     let a = engine.analyze(files(), &opts, &mut chooser, &|_| {}).await.unwrap();
-    assert_eq!(chooser.1, ["Doon", "Doon"]);
+    // The second question is about the typed title.
+    assert_eq!(chooser.1, ["Doon", "Dune"]);
     let target = a.items[0].target.as_ref().unwrap();
     assert_eq!(target.file_name().unwrap(), "Dune (2021).mkv");
 

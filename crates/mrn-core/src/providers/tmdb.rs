@@ -9,6 +9,7 @@ use serde_json::Value;
 
 use super::{Candidate, Episode, Http, Provider, SeriesInfo, Source, year_of};
 use crate::MediaKind;
+use crate::config::EpisodeOrder;
 
 const BASE: &str = "https://api.themoviedb.org/3";
 const IMAGE_BASE: &str = "https://image.tmdb.org/t/p/original";
@@ -18,6 +19,7 @@ pub struct Tmdb {
     key: String,
     language: String,
     base: String,
+    order: EpisodeOrder,
 }
 
 #[derive(Deserialize)]
@@ -80,6 +82,46 @@ struct EpisodeJson {
     overview: Option<String>,
 }
 
+/// One of a show's episode groups (`/tv/{id}/episode_groups`): an alternative
+/// order. TMDB's types: 1 original air date, 2 absolute, 3 DVD, 4 digital,
+/// 5 story arc, 6 production, 7 TV.
+#[derive(Deserialize)]
+struct GroupSummary {
+    id: String,
+    #[serde(rename = "type")]
+    kind: u8,
+    #[serde(default)]
+    episode_count: u32,
+}
+
+#[derive(Deserialize)]
+struct GroupJson {
+    #[serde(default)]
+    groups: Vec<GroupSeason>,
+}
+
+/// A "season" of an episode group, holding aired episodes in its own order.
+#[derive(Deserialize)]
+struct GroupSeason {
+    #[serde(default)]
+    name: String,
+    #[serde(default)]
+    order: u32,
+    #[serde(default)]
+    episodes: Vec<GroupEpisode>,
+}
+
+#[derive(Deserialize)]
+struct GroupEpisode {
+    season_number: u32,
+    episode_number: u32,
+    #[serde(default)]
+    order: u32,
+}
+
+const GROUP_ABSOLUTE: u8 = 2;
+const GROUP_DVD: u8 = 3;
+
 impl Tmdb {
     pub fn new(http: Arc<Http>, key: String, language: String) -> Tmdb {
         Tmdb {
@@ -87,7 +129,31 @@ impl Tmdb {
             key,
             language,
             base: BASE.to_string(),
+            order: EpisodeOrder::Aired,
         }
+    }
+
+    /// Number episodes in this order, through the show's episode groups.
+    pub fn with_order(mut self, order: EpisodeOrder) -> Tmdb {
+        self.order = order;
+        self
+    }
+
+    /// The show's largest episode group of `kind`, if it has one.
+    async fn episode_group(&self, id: &str, kind: u8) -> Result<Option<Vec<GroupSeason>>> {
+        let v = self.get(&format!("/tv/{id}/episode_groups"), vec![]).await?;
+        let list: Page<GroupSummary> = serde_json::from_value(v).context("TMDB episode groups")?;
+        let Some(best) = list
+            .results
+            .into_iter()
+            .filter(|g| g.kind == kind)
+            .max_by_key(|g| g.episode_count)
+        else {
+            return Ok(None);
+        };
+        let v = self.get(&format!("/tv/episode_group/{}", best.id), vec![]).await?;
+        let group: GroupJson = serde_json::from_value(v).context("TMDB episode group")?;
+        Ok(Some(group.groups))
     }
 
     /// Point at a different API root (tests).
@@ -240,8 +306,87 @@ impl Provider for Tmdb {
                 });
             }
         }
-        Ok(info)
+
+        let (kind, label) = match self.order {
+            EpisodeOrder::Aired => return Ok(info),
+            EpisodeOrder::Dvd => (GROUP_DVD, "DVD"),
+            EpisodeOrder::Absolute => (GROUP_ABSOLUTE, "absolute"),
+        };
+        match self.episode_group(id, kind).await? {
+            Some(groups) => Ok(reorder(info, groups, self.order)),
+            None => {
+                let name = show.name.as_deref().unwrap_or(id);
+                info.notes.push(format!("TMDB has no {label} order for '{name}'; using the aired order"));
+                Ok(info)
+            }
+        }
     }
+}
+
+/// The aired list renumbered by an episode group. For the DVD order each
+/// group is a season (one named like "Specials" is season 0) and episodes are
+/// numbered by their place in it. For the absolute order only the absolute
+/// numbers change: files with a season keep the aired numbers. Titles and
+/// dates come from the aired list, which is in the configured language.
+fn reorder(aired: SeriesInfo, mut groups: Vec<GroupSeason>, order: EpisodeOrder) -> SeriesInfo {
+    groups.sort_by_key(|g| g.order);
+    let find = |e: &GroupEpisode| {
+        aired
+            .episodes
+            .iter()
+            .find(|a| a.season == e.season_number && a.episode == e.episode_number)
+    };
+    let special = |g: &GroupSeason| g.name.to_lowercase().contains("special");
+
+    let mut out = SeriesInfo {
+        episodes: Vec::new(),
+        season_posters: aired.season_posters.clone(),
+        single_entry: aired.single_entry,
+        notes: aired.notes.clone(),
+    };
+    match order {
+        EpisodeOrder::Aired => return aired,
+        EpisodeOrder::Dvd => {
+            let (mut season, mut absolute) = (0, 0);
+            for g in &mut groups {
+                let number = if special(g) {
+                    0
+                } else {
+                    season += 1;
+                    season
+                };
+                g.episodes.sort_by_key(|e| e.order);
+                for (i, e) in g.episodes.iter().enumerate() {
+                    let base = find(e).cloned().unwrap_or_default();
+                    let abs = (number > 0).then(|| {
+                        absolute += 1;
+                        absolute
+                    });
+                    out.episodes.push(Episode {
+                        season: number,
+                        episode: i as u32 + 1,
+                        absolute: abs,
+                        ..base
+                    });
+                }
+            }
+        }
+        EpisodeOrder::Absolute => {
+            let mut numbers = Vec::new();
+            for g in groups.iter_mut().filter(|g| !special(g)) {
+                g.episodes.sort_by_key(|e| e.order);
+                numbers.extend(g.episodes.iter().map(|e| (e.season_number, e.episode_number)));
+            }
+            out.episodes = aired.episodes;
+            for e in &mut out.episodes {
+                e.absolute = numbers
+                    .iter()
+                    .position(|&(s, n)| s == e.season && n == e.episode)
+                    .map(|i| i as u32 + 1);
+            }
+        }
+    }
+    out
 }
 
 #[cfg(test)]
@@ -310,5 +455,101 @@ mod tests {
         assert_eq!(s.by_absolute(3).unwrap().title.as_deref(), Some("S2E1"));
         assert_eq!(s.by_season_episode(0, 1).unwrap().absolute, None);
         assert!(s.season_posters.contains_key(&1));
+    }
+
+    /// A show with seasons 1 (E1, E2) and 2 (E1, E2) in aired order, and
+    /// these episode groups.
+    async fn show_with_groups(server: &MockServer, groups: serde_json::Value) {
+        Mock::given(method("GET"))
+            .and(path("/tv/7"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "id": 7, "name": "Firefly", "first_air_date": "2002-09-20",
+                "seasons": [{"season_number": 1}, {"season_number": 2}]
+            })))
+            .mount(server)
+            .await;
+        for n in [1, 2] {
+            let episodes: Vec<_> = (1..=2)
+                .map(|e| json!({"season_number": n, "episode_number": e, "name": format!("Aired S{n}E{e}")}))
+                .collect();
+            Mock::given(method("GET"))
+                .and(path(format!("/tv/7/season/{n}")))
+                .respond_with(ResponseTemplate::new(200).set_body_json(json!({"episodes": episodes})))
+                .mount(server)
+                .await;
+        }
+        Mock::given(method("GET"))
+            .and(path("/tv/7/episode_groups"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(groups))
+            .mount(server)
+            .await;
+    }
+
+    fn ep(season: u32, episode: u32, order: u32) -> serde_json::Value {
+        json!({"season_number": season, "episode_number": episode, "order": order})
+    }
+
+    #[tokio::test]
+    async fn dvd_order_renumbers_from_the_largest_dvd_group() {
+        let server = MockServer::start().await;
+        show_with_groups(
+            &server,
+            json!({"results": [
+                {"id": "small", "type": 3, "episode_count": 2},
+                {"id": "dvd", "type": 3, "episode_count": 4},
+                {"id": "abs", "type": 2, "episode_count": 4}
+            ]}),
+        )
+        .await;
+        // The DVD set swaps the first two episodes and puts S2E2 among the specials.
+        Mock::given(method("GET"))
+            .and(path("/tv/episode_group/dvd"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({"groups": [
+                {"name": "Specials", "order": 0, "episodes": [ep(2, 2, 0)]},
+                {"name": "Volume 1", "order": 1, "episodes": [ep(1, 2, 0), ep(1, 1, 1), ep(2, 1, 2)]}
+            ]})))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let t = tmdb(&server).await.with_order(EpisodeOrder::Dvd);
+        let c = t.lookup("7", MediaKind::Tv).await.unwrap();
+        let s = t.series(&c).await.unwrap();
+        let title = |season, e| s.by_season_episode(season, e).and_then(|x| x.title.clone());
+        assert_eq!(title(1, 1).as_deref(), Some("Aired S1E2"));
+        assert_eq!(title(1, 2).as_deref(), Some("Aired S1E1"));
+        assert_eq!(title(1, 3).as_deref(), Some("Aired S2E1"));
+        assert_eq!(title(0, 1).as_deref(), Some("Aired S2E2"));
+        assert_eq!(s.by_absolute(3).and_then(|x| x.title.clone()).as_deref(), Some("Aired S2E1"));
+        assert!(s.notes.is_empty());
+    }
+
+    #[tokio::test]
+    async fn absolute_order_only_changes_absolute_numbers() {
+        let server = MockServer::start().await;
+        show_with_groups(&server, json!({"results": [{"id": "abs", "type": 2, "episode_count": 4}]})).await;
+        Mock::given(method("GET"))
+            .and(path("/tv/episode_group/abs"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({"groups": [
+                {"name": "Part 1", "order": 0, "episodes": [ep(1, 1, 0), ep(2, 1, 1), ep(1, 2, 2), ep(2, 2, 3)]}
+            ]})))
+            .mount(&server)
+            .await;
+        let t = tmdb(&server).await.with_order(EpisodeOrder::Absolute);
+        let c = t.lookup("7", MediaKind::Tv).await.unwrap();
+        let s = t.series(&c).await.unwrap();
+        assert_eq!(s.by_absolute(2).and_then(|x| x.title.clone()).as_deref(), Some("Aired S2E1"));
+        assert_eq!(s.by_season_episode(1, 2).unwrap().absolute, Some(3));
+        assert_eq!(s.by_season_episode(1, 2).unwrap().title.as_deref(), Some("Aired S1E2"));
+    }
+
+    #[tokio::test]
+    async fn a_missing_order_falls_back_to_aired_with_a_note() {
+        let server = MockServer::start().await;
+        show_with_groups(&server, json!({"results": [{"id": "abs", "type": 2, "episode_count": 4}]})).await;
+        let t = tmdb(&server).await.with_order(EpisodeOrder::Dvd);
+        let c = t.lookup("7", MediaKind::Tv).await.unwrap();
+        let s = t.series(&c).await.unwrap();
+        assert_eq!(s.by_season_episode(1, 1).unwrap().title.as_deref(), Some("Aired S1E1"));
+        assert_eq!(s.notes, ["TMDB has no DVD order for 'Firefly'; using the aired order"]);
     }
 }

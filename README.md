@@ -107,6 +107,9 @@ Useful flags for `rename`:
 | `-a ACTION` | `move` (default), `copy`, `hardlink`, `symlink` |
 | `--conflict` | `skip` (default), `override` (the replaced file goes to the trash), `index` (`Name (1).mkv`) |
 | `--nfo` `--artwork` `--comicinfo` `--embed-cover` | opt-in extras (see below) |
+| `--order ORDER` | episode order the file numbers follow: `aired` (default), `dvd` or `absolute` |
+| `--title LANG` | anime and manga titles in `romaji` (default), `english` or `native` |
+| `--lang CODE` | metadata language for this run, e.g. `de` or `pt-BR` (TMDB titles, TheTVDB episode names) |
 | `--offline` | no lookups; tidy names from the file name only |
 | `--clean` | remove source folders left empty |
 | `-n` / `-y` | dry run / don't ask for confirmation |
@@ -168,6 +171,8 @@ answers instead of waiting.
 - `--artwork`: posters, fanart, season posters, comic/manga `cover.jpg`.
 - `--comicinfo`: ComicInfo.xml embedded into `.cbz` (`.cbr` can't be written), with the series'
   genres, tags, writers and artists, total count (finished series) and age rating for Kavita and Komga.
+  With `-f komga` a volume's number goes in `Number`, since Komga would add `Volume` to the
+  series title ("Berserk (2)"); otherwise it goes in `Volume`, as Kavita expects.
 - Volume covers (manga from MangaDex, comic issues from ComicVine):
   - **Kavita:** `--embed-cover` puts the cover inside each `.cbz` as its first page (`!cover.jpg`),
     unless the archive already has a cover image. Kavita only reads covers from inside the archive.

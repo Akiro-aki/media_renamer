@@ -6,7 +6,7 @@ use iced::widget::{
 use iced::{Center, Element, Fill, Length, Shrink};
 use mrn_core::preview::{Preview, PreviewRow, RowState};
 
-use super::{ACTIONS, CONFLICTS, Flag, FormatOpt, KINDS, Msg, Phase, State};
+use super::{ACTIONS, CONFLICTS, Flag, FormatOpt, KINDS, Msg, ORDERS, Phase, State, TITLES};
 use crate::theme::{self, Tone};
 use crate::widgets::{BOLD, check, chip, dim, heading, input, panel, path, select, title, truncate};
 use crate::worker::{Finished, LogKind, Prompt};
@@ -123,6 +123,9 @@ impl State {
         if !extras.is_empty() {
             s.push_str(&format!(", with {}", extras.join(", ")));
         }
+        if self.order.0 != mrn_core::config::EpisodeOrder::Aired {
+            s.push_str(&format!(", {} episode order", self.order.to_string().to_lowercase()));
+        }
         if self.offline {
             s.push_str(", offline");
         }
@@ -223,6 +226,22 @@ impl State {
             ]
             .spacing(8),
             naming,
+            row![
+                label("Episodes"),
+                row![
+                    select(ORDERS, Some(self.order), Msg::Order).width(190),
+                    row![
+                        text("Anime and manga titles").size(14).style(theme::dim),
+                        select(TITLES, Some(self.title), Msg::Title).width(150),
+                    ]
+                    .spacing(8)
+                    .align_y(Center),
+                ]
+                .spacing(24)
+                .align_y(Center)
+                .wrap(),
+            ]
+            .spacing(8),
             row![
                 check_label("Options"),
                 row![

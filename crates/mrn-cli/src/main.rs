@@ -10,7 +10,7 @@ use std::process::ExitCode;
 use clap::{Args, CommandFactory, Parser, Subcommand};
 use mrn_core::MediaKind;
 use mrn_core::ops::{Action, Conflict};
-use mrn_core::config::ProviderSpec;
+use mrn_core::config::{EpisodeOrder, ProviderSpec, TitlePreference};
 use mrn_core::providers::ForcedId;
 
 #[derive(Parser)]
@@ -122,6 +122,15 @@ pub struct MatchArgs {
     /// (lists: anime, manga, anime_episodes). Repeatable.
     #[arg(long = "providers", value_name = "LIST=SOURCES", value_parser = parse_order)]
     pub providers: Vec<ProviderSpec>,
+    /// Episode order the file numbers follow: aired, dvd or absolute.
+    #[arg(long, value_name = "ORDER")]
+    pub order: Option<EpisodeOrder>,
+    /// Anime and manga title language: romaji, english or native.
+    #[arg(long, value_name = "LANG")]
+    pub title: Option<TitlePreference>,
+    /// Metadata language for this run, e.g. de or pt-BR (TMDB titles, TheTVDB episodes).
+    #[arg(long, value_name = "CODE")]
+    pub lang: Option<String>,
     /// No lookups: name files from what is in the file name.
     #[arg(long)]
     pub offline: bool,

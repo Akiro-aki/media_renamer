@@ -14,7 +14,7 @@ use futures::channel::mpsc::{UnboundedReceiver, UnboundedSender, unbounded};
 use futures::future::BoxFuture;
 use futures::stream::{BoxStream, StreamExt};
 use mrn_core::MediaKind;
-use mrn_core::config::Config;
+use mrn_core::config::{Config, EpisodeOrder, TitlePreference};
 use mrn_core::history::History;
 use mrn_core::ops::{Action, Conflict};
 use mrn_core::pipeline::{Choice, ChoiceRequest, Chooser, Engine, ExecEvent, Options, Override};
@@ -39,6 +39,9 @@ pub struct Request {
     /// Embed volume covers into .cbz files (Kavita).
     pub embed_cover: bool,
     pub clean: bool,
+    /// This run's episode order and title language (else the config's).
+    pub order: Option<EpisodeOrder>,
+    pub title: Option<TitlePreference>,
     /// "Match again" and earlier picks, per file.
     pub overrides: HashMap<PathBuf, Override>,
 }
@@ -179,7 +182,8 @@ async fn run(
     let send = |e: Event| {
         let _ = events.unbounded_send(e);
     };
-    let config = Config::load(None)?;
+    let mut config = Config::load(None)?;
+    config.general.override_for_run(req.title, req.order, None)?;
     let mut opts = Options::from_config(&config);
     opts.kind = req.kind;
     opts.format = req.format.clone();
@@ -359,6 +363,8 @@ mod tests {
             comicinfo: false,
             embed_cover: false,
             clean: false,
+            order: None,
+            title: None,
             overrides: HashMap::new(),
         }
     }

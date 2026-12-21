@@ -14,6 +14,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::{Candidate, Episode, Http, SeriesInfo, Source};
+use crate::config::EpisodeOrder;
 
 const BASE: &str = "https://api4.thetvdb.com/v4";
 /// Episode pages to read at most (500 episodes each).
@@ -28,6 +29,7 @@ pub struct Tvdb {
     base: String,
     /// Bearer token from `/login`, valid for a month; fetched once per run.
     token: tokio::sync::Mutex<Option<String>>,
+    order: EpisodeOrder,
 }
 
 #[derive(Deserialize)]
@@ -92,6 +94,7 @@ impl Tvdb {
             language: tvdb_language(language).to_string(),
             base: BASE.to_string(),
             token: tokio::sync::Mutex::new(None),
+            order: EpisodeOrder::Aired,
         }
     }
 
@@ -164,15 +167,40 @@ impl Tvdb {
             .collect())
     }
 
-    /// Every episode in the series' default (aired) order, named in the
-    /// configured language. Episodes without a name in it keep `title: None`,
-    /// so a later source can fill them in.
+    /// Episodes follow this order: TheTVDB's `dvd` season type for
+    /// [`EpisodeOrder::Dvd`]. The default list already carries TheTVDB's
+    /// absolute numbers, so [`EpisodeOrder::Absolute`] uses it too.
+    pub fn with_order(mut self, order: EpisodeOrder) -> Tvdb {
+        self.order = order;
+        self
+    }
+
+    /// Every episode in the series' default (aired) order, or the DVD order
+    /// when asked (the aired order, with a note, when the show has none),
+    /// named in the configured language. Episodes without a name in it keep
+    /// `title: None`, so a later source can fill them in.
     pub async fn series(&self, id: &str) -> Result<SeriesInfo> {
+        if self.order == EpisodeOrder::Dvd {
+            let dvd = episodes_from(self.episodes(id, "dvd").await?);
+            if !dvd.episodes.is_empty() {
+                return Ok(dvd);
+            }
+            let mut aired = episodes_from(self.episodes(id, "default").await?);
+            aired
+                .notes
+                .push(format!("TheTVDB has no DVD order for series {id}; using the aired order"));
+            return Ok(aired);
+        }
+        Ok(episodes_from(self.episodes(id, "default").await?))
+    }
+
+    /// All pages of one season type's episode list.
+    async fn episodes(&self, id: &str, season_type: &str) -> Result<Vec<EpisodeJson>> {
         let mut raw: Vec<EpisodeJson> = Vec::new();
         for page in 0..MAX_PAGES {
             let v = self
                 .get(
-                    &format!("/series/{id}/episodes/default/{}", self.language),
+                    &format!("/series/{id}/episodes/{season_type}/{}", self.language),
                     &[("page", page.to_string())],
                 )
                 .await?;
@@ -190,7 +218,7 @@ impl Tvdb {
                 break;
             }
         }
-        Ok(episodes_from(raw))
+        Ok(raw)
     }
 }
 
@@ -300,6 +328,43 @@ mod tests {
         assert!(!s.single_entry);
         // The token is reused (the login mock expects one call).
         t.series("424536").await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn dvd_order_reads_the_dvd_list_or_falls_back() {
+        let server = MockServer::start().await;
+        mock_login(&server, json!({"apikey": "KEY"})).await;
+        let list = |names: &[(u32, u32, &str)]| {
+            let eps: Vec<Value> = names
+                .iter()
+                .map(|(s, n, t)| json!({"seasonNumber": s, "number": n, "name": t}))
+                .collect();
+            json!({"data": {"episodes": eps}, "links": {"next": null}})
+        };
+        Mock::given(method("GET"))
+            .and(path("/series/1/episodes/dvd/eng"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(list(&[(1, 1, "Serenity"), (1, 2, "The Train Job")])))
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/series/2/episodes/dvd/eng"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(list(&[])))
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/series/2/episodes/default/eng"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(list(&[(1, 1, "Pilot")])))
+            .mount(&server)
+            .await;
+        let t = tvdb(&server, None).with_order(EpisodeOrder::Dvd);
+
+        let dvd = t.series("1").await.unwrap();
+        assert_eq!(dvd.by_season_episode(1, 1).unwrap().title.as_deref(), Some("Serenity"));
+        assert!(dvd.notes.is_empty());
+
+        let aired = t.series("2").await.unwrap();
+        assert_eq!(aired.by_season_episode(1, 1).unwrap().title.as_deref(), Some("Pilot"));
+        assert_eq!(aired.notes, ["TheTVDB has no DVD order for series 2; using the aired order"]);
     }
 
     #[tokio::test]

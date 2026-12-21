@@ -113,7 +113,9 @@ impl Engine {
                             tracing::warn!("search failed: {e:#}");
                             Vec::new()
                         }
-                    }
+                    };
+                    // The next question is about what was typed, not the file's title.
+                    request.query = q;
                 }
             }
         }

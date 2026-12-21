@@ -5,6 +5,7 @@
 use std::path::PathBuf;
 
 use mrn_core::MediaKind;
+use mrn_core::config::{EpisodeOrder, TitlePreference};
 use mrn_core::ops::{Action, Conflict};
 use serde::{Deserialize, Serialize};
 
@@ -26,6 +27,8 @@ pub struct Saved {
     pub comicinfo: Option<bool>,
     pub embed_cover: Option<bool>,
     pub clean: bool,
+    pub order: Option<EpisodeOrder>,
+    pub title: Option<TitlePreference>,
 }
 
 impl Default for Saved {
@@ -45,6 +48,8 @@ impl Default for Saved {
             comicinfo: None,
             embed_cover: None,
             clean: false,
+            order: None,
+            title: None,
         }
     }
 }

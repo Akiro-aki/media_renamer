@@ -1,0 +1,341 @@
+{
+ "data": {
+  "Page": {
+   "media": [
+    {
+     "id": 30002,
+     "idMal": 2,
+     "type": "MANGA",
+     "format": "MANGA",
+     "seasonYear": null,
+     "startDate": {
+      "year": 1989
+     },
+     "title": {
+      "romaji": "Berserk",
+      "english": "Berserk",
+      "native": "ベルセルク"
+     },
+     "synonyms": [
+      "بيرسيرك",
+      "Beruseruku",
+      "Берсерк",
+      "ברזרק",
+      "برزرک",
+      "เบอร์เซิร์ก",
+      "烙印勇士",
+      "烙印战士",
+      "베르세르크",
+      "Berserk Max",
+      "烙印戰士"
+     ],
+     "coverImage": {
+      "extraLarge": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx30002-Cul4OeN7bYtn.jpg",
+      "large": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/bx30002-Cul4OeN7bYtn.jpg"
+     },
+     "bannerImage": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/30002-3TuoSMl20fUX.jpg",
+     "description": "His name is Guts, the Black Swordsman, a feared warrior spoken of only in whispers. Bearer of a gigantic sword, an iron hand, and the scars of countless battles and tortures, his flesh is also indelibly marked with The Brand, an unholy symbol that draws the forces of darkness to him and dooms him as their sacrifice. But Guts won't take his fate lying down; he'll cut a crimson swath of carnage through the ranks of the damned—and anyone else foolish enough to oppose him! Accompanied by Puck the Elf, more an annoyance than a companion, Guts relentlessly follows a dark, bloodstained path that leads only to death...or vengeance.<br>\n<br>\n(Source: Dark Horse)<br>\n<br>\n<i>Notes:<br>\n- Volumes 1-5 contain the 16 prequel chapters 0A - 0P.<br>\n- <a href=\"https://anilist.co/manga/95821/\">Chapter 83</a> was omitted from Volume 13 due to the author’s request.<br>\n- Volume 14 includes “<a href=\"https://anilist.co/manga/36408/\">Berserk: The Prototype</a>”.<br>\n- Due to the author's passing, starting from Chapter 365, the manga is illustrated by Studio Gaga (Miura's assistants) and supervised by Kouji Mori (a close friend of Miura's).</i>",
+     "genres": [
+      "Action",
+      "Adventure",
+      "Drama",
+      "Fantasy",
+      "Horror",
+      "Psychological"
+     ],
+     "siteUrl": "https://anilist.co/manga/30002"
+    },
+    {
+     "id": 101625,
+     "idMal": 113958,
+     "type": "MANGA",
+     "format": "MANGA",
+     "seasonYear": null,
+     "startDate": {
+      "year": 2018
+     },
+     "title": {
+      "romaji": "Boushoku no Berserk: Ore Dake Level to Iu Gainen wo Toppa Suru THE COMIC",
+      "english": "Berserk of Gluttony",
+      "native": "暴食のベルセルク～俺だけレベルという概念を突破する～ THE COMIC"
+     },
+     "synonyms": [
+      "Berserk of Gluttony: The One That Exceeds The Concept Of Levels",
+      "Boushoku no Berserk",
+      "จอมตะกละดาบคลั่ง -ข้านี่แหละจะทะลวงแนวความคิดที่เรียกว่าเลเวลเอง- The comic",
+      "Берсерк Ненажерливості",
+      "Berserk of Gluttony",
+      "暴食狂戰士 唯有我突破了所謂「等級」的概念"
+     ],
+     "coverImage": {
+      "extraLarge": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/nx101625-kmxzdK6xnkUU.jpg",
+      "large": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/nx101625-kmxzdK6xnkUU.jpg"
+     },
+     "bannerImage": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/101625-QOIKheXcUQHW.jpg",
+     "description": "Fate Graphite has never tasted true power. Born into a world with two kinds of people—those with superior skills and those without—he’s been shunned his entire life. Fate’s skill is Gluttony, a curse that leaves him constantly hungry… until he awakens its terrible potential. When he kills someone, he can devour their skills and feed his insatiable appetite. How many lives will it take for Fate’s Gluttony to finally be satisfied?\n<br><br>\n(Source: Seven Seas Entertainment)",
+     "genres": [
+      "Action",
+      "Adventure",
+      "Drama",
+      "Fantasy",
+      "Romance"
+     ],
+     "siteUrl": "https://anilist.co/manga/101625"
+    },
+    {
+     "id": 36408,
+     "idMal": null,
+     "type": "MANGA",
+     "format": "ONE_SHOT",
+     "seasonYear": null,
+     "startDate": {
+      "year": 1988
+     },
+     "title": {
+      "romaji": "BERSERK THE PROTOTYPE",
+      "english": "Berserk: The Prototype",
+      "native": "BERSERK THE PROTOTYPE"
+     },
+     "synonyms": [
+      "ベルセルク・プロトタイプ"
+     ],
+     "coverImage": {
+      "extraLarge": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx36408-RXe0JkIEUDv8.jpg",
+      "large": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/bx36408-RXe0JkIEUDv8.jpg"
+     },
+     "bannerImage": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/36408-1VLN9PMFEqy7.jpg",
+     "description": "The prototype chapter for <i>Berserk</i>, written by Kentarou Miura when he was a student. It was later collected in volume 14 of the main series.",
+     "genres": [
+      "Action",
+      "Adventure",
+      "Fantasy",
+      "Horror"
+     ],
+     "siteUrl": "https://anilist.co/manga/36408"
+    },
+    {
+     "id": 100687,
+     "idMal": 115165,
+     "type": "MANGA",
+     "format": "NOVEL",
+     "seasonYear": null,
+     "startDate": {
+      "year": 2017
+     },
+     "title": {
+      "romaji": "Boushoku no Berserk: Ore dake Level to Iu Gainen wo Toppa Suru",
+      "english": "Berserk of Gluttony",
+      "native": "暴食のベルセルク　～俺だけレベルという概念を突破する～"
+     },
+     "synonyms": [
+      "Glutton Berserk: The One That Exceeds The Concept Of Levels",
+      "จอมตะกละดาบคลั่ง: ข้านี่แหละจะทะลวงแนวความคิดที่เรียกว่าเลเวลเอง"
+     ],
+     "coverImage": {
+      "extraLarge": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/nx100687-P42ISaAwGVw7.jpg",
+      "large": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/nx100687-P42ISaAwGVw7.jpg"
+     },
+     "bannerImage": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/100687-MtQlqXiqlGgq.jpg",
+     "description": "Fate Graphite has never tasted real power. Born with the magical skill Gluttony, he constantly hungers in a way that can’t be satiated, and has been shunned and looked down upon his entire life. One day, while working as a gatekeeper for a noble family and fighting a trespassing thief, he discovers Gluttony’s true power: when he kills someone, he devours their skills and feeds his gnawing hunger at last. In that grisly realization, Fate is awakened to his true potential. How many lives will he feed on to satisfy this hunger, and is the world ready for the frightening warrior he’ll become?\n<br><br>\n(Source: Seven Seas Entertainment)\n<br><br>\n<ii>Note: Includes five extra chapters</i>",
+     "genres": [
+      "Action",
+      "Adventure",
+      "Drama",
+      "Fantasy",
+      "Romance"
+     ],
+     "siteUrl": "https://anilist.co/manga/100687"
+    },
+    {
+     "id": 120937,
+     "idMal": 101249,
+     "type": "MANGA",
+     "format": "NOVEL",
+     "seasonYear": null,
+     "startDate": {
+      "year": 2016
+     },
+     "title": {
+      "romaji": "Isekai Guild no Berserk",
+      "english": null,
+      "native": "異世界ギルドの英雄師弟"
+     },
+     "synonyms": [
+      "Isekai Guild no Eiyuu Shitei"
+     ],
+     "coverImage": {
+      "extraLarge": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx120937-N1tmtLy49o0d.png",
+      "large": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/bx120937-N1tmtLy49o0d.png"
+     },
+     "bannerImage": null,
+     "description": null,
+     "genres": [
+      "Action",
+      "Fantasy"
+     ],
+     "siteUrl": "https://anilist.co/manga/120937"
+    },
+    {
+     "id": 111408,
+     "idMal": null,
+     "type": "MANGA",
+     "format": "MANGA",
+     "seasonYear": null,
+     "startDate": {
+      "year": 2015
+     },
+     "title": {
+      "romaji": "Jueshi Zhan Hun",
+      "english": null,
+      "native": "绝世战魂"
+     },
+     "synonyms": [
+      "Berserk Peerless Battle Spirit",
+      "Berserk Sovereign of Battle",
+      "Peerless Battle Spirit "
+     ],
+     "coverImage": {
+      "extraLarge": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/b111408-NeZhpoVNb0Jd.jpg",
+      "large": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/b111408-NeZhpoVNb0Jd.jpg"
+     },
+     "bannerImage": null,
+     "description": "In Jang Lin, the martial arts path cannot be walked for those who cannot awaken the martial spirit. In this world, only those who have a strong fighting spirit can communicate with the heavens and the earth. Born in Linshui, Chen Nan was an unparalleled genius with talent and thought he would become a great fighter in the future. However, Chen Nan was struck by lightning rays while practicing his martial arts and obtaining the spirit of divine battle, which was able to settle. To break the ultimate rule of Jang Lin, Qin Nan didn’t know that his fighting spirit possessed a great secret that would slowly discover mystery as the story continued.",
+     "genres": [
+      "Adventure",
+      "Fantasy"
+     ],
+     "siteUrl": "https://anilist.co/manga/111408"
+    },
+    {
+     "id": 75709,
+     "idMal": 45709,
+     "type": "MANGA",
+     "format": "MANGA",
+     "seasonYear": null,
+     "startDate": {
+      "year": 2012
+     },
+     "title": {
+      "romaji": "Bousou Honnou Melancholia",
+      "english": null,
+      "native": "暴走本能メランコリア"
+     },
+     "synonyms": [
+      "Berserk Instinct Melancholia"
+     ],
+     "coverImage": {
+      "extraLarge": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/b75709-gANiF3rRRiJ5.jpg",
+      "large": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/b75709-gANiF3rRRiJ5.jpg"
+     },
+     "bannerImage": null,
+     "description": "Cornered by delinquents, Katanabe Shino was just waiting for her end... until Tachibana-kun, her bad-tempered classmate, saves her. She then decides to give him a not so chaste \"thank you gift.\"\n",
+     "genres": [
+      "Comedy",
+      "Ecchi",
+      "Romance"
+     ],
+     "siteUrl": "https://anilist.co/manga/75709"
+    },
+    {
+     "id": 95821,
+     "idMal": 92299,
+     "type": "MANGA",
+     "format": "ONE_SHOT",
+     "seasonYear": null,
+     "startDate": {
+      "year": 1996
+     },
+     "title": {
+      "romaji": "Berserk: Shinen no Kami 2",
+      "english": null,
+      "native": "ベルセルク 深淵の神②"
+     },
+     "synonyms": [
+      "God of the Abyss (2)",
+      "Armour To The Heart"
+     ],
+     "coverImage": {
+      "extraLarge": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx95821-jqolk3XdH4xf.jpg",
+      "large": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/bx95821-jqolk3XdH4xf.jpg"
+     },
+     "bannerImage": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/95821-LlrYPWV5N4rQ.jpg",
+     "description": "The chapter is a one-on-one conversation between Griffith and God.<br><br>\nIt was not published in volume format at Kentaro Miura's request, with his reason being that he felt that the chapter gave away too much information too early in the story.",
+     "genres": [],
+     "siteUrl": "https://anilist.co/manga/95821"
+    },
+    {
+     "id": 100299,
+     "idMal": 106677,
+     "type": "MANGA",
+     "format": "NOVEL",
+     "seasonYear": null,
+     "startDate": {
+      "year": 2017
+     },
+     "title": {
+      "romaji": "Berserk: Honoo Ryuu no Kishi",
+      "english": "Berserk: The Flame Dragon Knight",
+      "native": "ベルセルク 炎竜の騎士"
+     },
+     "synonyms": [
+      "Berserk: Honou Ryuu no Kishi",
+      "Berserk: El Caballero del Dragón de Fuego",
+      "Berserk - Le chevalier du dragon des flammes"
+     ],
+     "coverImage": {
+      "extraLarge": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx100299-r7TmMUWYMZIB.jpg",
+      "large": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/bx100299-r7TmMUWYMZIB.jpg"
+     },
+     "bannerImage": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/100299-m8EgUfWVc2Ws.jpg",
+     "description": "An original story focusing on the character Grunbeld.\n<br><br>\n(Source: Anime News Network)",
+     "genres": [
+      "Action",
+      "Fantasy",
+      "Supernatural"
+     ],
+     "siteUrl": "https://anilist.co/manga/100299"
+    },
+    {
+     "id": 33706,
+     "idMal": 3706,
+     "type": "MANGA",
+     "format": "MANGA",
+     "seasonYear": null,
+     "startDate": {
+      "year": 2003
+     },
+     "title": {
+      "romaji": "Delicacy",
+      "english": null,
+      "native": "デリカシー"
+     },
+     "synonyms": [
+      "The World is Mine",
+      "The Night Trial",
+      "Torture/Harassment Night",
+      "The Girl's Truth",
+      "Kakushin Kyouhan",
+      "Sainamu Yoru",
+      "Berserker",
+      "Kanojo no Honto",
+      "Koko ni, Kimi no Soba ni",
+      "Sekai wa Boku no Mono",
+      "Akui Tettoutetsubi",
+      "Fuckin' Crazy For You",
+      "No Fuckin' Matter"
+     ],
+     "coverImage": {
+      "extraLarge": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx33706-QvH8fRHFxFdl.jpg",
+      "large": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/bx33706-QvH8fRHFxFdl.jpg"
+     },
+     "bannerImage": null,
+     "description": "1-2. <b>Kakushin♥Kyouhan</b> (確信♥共犯); Comic Momohime 2003-02, 03<br>\n3. <b>Sainamu Yoru</b> (苛む夜); Comic Momohime 2003-11<br>\n4. <b>Berserker</b> (バーサーカー); Comic Momohime 2003-10<br>\n5. <b>Kanojo no Honto♥</b> (彼女のホント♥); Young Kyun! 2003-08<br>\n6. <b>Koko ni, Kimi no Soba ni</b> (ここに、きみのそばに); Comic Momohime 2003-08<br>\n7. <b>Dead End </b>; Comic Momohime 2003-07<br>\n8. <b>Sekai wa Boku no Mono</b> (せかいはぼくのもの); Comic Momohime 2003-06<br>\n9. <b>Akui Tettoutetsubi</b> (悪意 徹頭徹尾); Comic Junai Kajitsu 2002-11<br>\n10. <b>Fuckin' Crazy For You </b>; Comic Momohime 2003-09<br>\n11. <b>No Fuckin' Matter </b>; Comic Momohime 2003-04",
+     "genres": [
+      "Hentai"
+     ],
+     "siteUrl": "https://anilist.co/manga/33706"
+    }
+   ]
+  }
+ }
+}
