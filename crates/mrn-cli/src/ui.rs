@@ -8,7 +8,7 @@ use console::style;
 use dialoguer::theme::ColorfulTheme;
 use dialoguer::{Input, Select};
 use indicatif::{ProgressBar, ProgressStyle};
-use mrn_core::pipeline::{Choice, ChoiceRequest, Chooser};
+use mrn_core::pipeline::{BoxFuture, Choice, ChoiceRequest, Chooser};
 
 /// True when both stdin and stderr are terminals (prompts are possible).
 pub fn interactive_terminal() -> bool {
@@ -49,12 +49,18 @@ pub struct PromptChooser {
 }
 
 impl Chooser for PromptChooser {
-    fn choose(&mut self, req: &ChoiceRequest<'_>) -> Choice {
-        self.progress.suspend(|| prompt(req))
+    fn choose(&mut self, req: &ChoiceRequest) -> BoxFuture<'_, Choice> {
+        let (req, progress) = (req.clone(), self.progress.clone());
+        // The terminal prompt blocks: run it where blocking is allowed.
+        Box::pin(async move {
+            tokio::task::spawn_blocking(move || progress.suspend(|| prompt(&req)))
+                .await
+                .unwrap_or(Choice::Skip)
+        })
     }
 }
 
-fn prompt(req: &ChoiceRequest<'_>) -> Choice {
+fn prompt(req: &ChoiceRequest) -> Choice {
     let theme = ColorfulTheme::default();
     let year = req.year.map(|y| format!(" ({y})")).unwrap_or_default();
     eprintln!();

@@ -96,9 +96,26 @@ phase 2 rebuilt GUI, phase 3 finish v1 (live checks), phase 4 ship v1.0 (PKGBUIL
   (`Movies/1917.2019.mkv` → anime "Movies", `TV/24.S01E01.mkv` → "TV - S01E24"). Fixed in
   `apply_folder_context`: a number is only an episode when the file has no marker and no year.
 
+### Session 6, continued: revamp phase 1, the core split (branch `revamp-phase1`, on top of phase 0)
+
+- `pipeline.rs` (1434 lines) is now `pipeline/` (mod, analyze, search, episodes, crossref,
+  execute, fields). The public API is unchanged except `Chooser`.
+- `Engine::analyze` runs named stages over a `Run` (`search`, `resolve`, `episodes`,
+  `formatters`, `issues`, `book_details`, `covers`, `name`), sharing `concurrently` and
+  `matched_groups` instead of five copies of the same stream code.
+- `Chooser` is async: `choose(&ChoiceRequest) -> BoxFuture<Choice>`, with an owned request.
+  `History` holds its connection in a `Mutex` (like `Cache`), so the `analyze` and `execute`
+  futures are `Send`; a test checks it. `execute` takes a `Send` event callback.
+- The GUI job is no longer a thread with its own tokio runtime: it is a stream iced polls on its
+  executor. `worker::blocking` uses tokio's blocking pool. The worker test passes; the GUI was
+  not tried by hand after this change.
+- Known issue 5 fixed: a series' undated files join its only dated group (one lookup, one prompt).
+  The plan called the cross-reference module `resolver`; it is `crossref.rs`, since `resolve`
+  already names the uncertain-match step.
+
 ### Verified
 
-- `cargo test --workspace` passes: 74 core unit tests (plus 1 ignored live AniList test), the corpus (157 cases), 13 pipeline integration tests, 7 CLI tests, 5 golden tests and 1 GUI worker test (plus an ignored GUI snapshot test).
+- `cargo test --workspace` passes: 76 core unit tests (plus 1 ignored live AniList test), the corpus (157 cases), 14 pipeline integration tests, 7 CLI tests, 5 golden tests and 1 GUI worker test (plus an ignored GUI snapshot test).
 - **Override → trash → undo on NTFS** (2026-11-01): debug binary, library on the fuseblk `/mnt/shared` mount.
   The replaced file went to `/mnt/shared/.Trash-1000` with a mount-relative `Path=`; undo restored both files and
   removed the trash entry. The home-trash path is covered by a CLI test.
@@ -123,7 +140,7 @@ phase 2 rebuilt GUI, phase 3 finish v1 (live checks), phase 4 ship v1.0 (PKGBUIL
 1. **TMDB against the real API** (movies, TV, and anime episode titles). No key was available, so only wiremock tests cover it. Response shapes follow the TMDB v3 docs.
 2. **ComicVine against the real API** (needs a key). Same situation.
 3. **The interactive picker** (`ui.rs::prompt`) in a real terminal. Only the `Chooser` logic is tested, with a scripted chooser.
-4. **The GUI by hand.** Checked: headless snapshots of every screen (dark and light), the worker
+4. **The GUI by hand** (and again since the job became a stream, 2026-12-21). Checked: headless snapshots of every screen (dark and light), the worker
    test (preview → apply → undo, cancel), and that the window opens on Hyprland from the
    container-built AppImage via `mrn gui` and via a no-terminal launch. Not checked: the
    portal file dialogs, a real uncertain-match pick, and X11 drag and drop.
@@ -165,7 +182,7 @@ cargo run -p mrn-cli -- --help
 - Errors: `anyhow` everywhere. Provider and HTTP errors never include URLs (API keys).
 - Every provider has `with_base_url()` so tests can point it at wiremock. Keep that when adding providers.
 - **Parser changes:** add the failing name to `tests/fixtures/filenames.toml` first, then fix. The corpus test lists every mismatch at once.
-- Keep the CLI thin. New behaviour belongs in `mrn-core` (usually `pipeline.rs`) so the GUI gets it too.
+- Keep the CLI thin. New behaviour belongs in `mrn-core` (usually `pipeline/`) so the GUI gets it too.
 - Never overwrite user files from extras. Never write series-level extras outside a library root.
 - Every disk change must go through `history` (`start_op` before, `finish_op`/`fail_op` after) so undo stays complete.
 
@@ -177,7 +194,7 @@ cargo run -p mrn-cli -- --help
 | 2 | ~~Undo doesn't remove ComicInfo.xml from a cbz it moves back~~ | `history.rs` | fixed 2026-11-01: `embed` op with the previous entry |
 | 3 | ~~A file replaced with `--conflict override` can't be restored~~ | `ops.rs`, `history.rs` | fixed 2026-11-01: replaced files go to the trash. Batches recorded before still can't restore them |
 | 4 | ~~Chain renames in one batch (A→B while B→C) are treated as conflicts~~ | `ops::build_plan` | fixed 2026-11-01. Name swaps (A↔B) are still skipped; they would need a temporary name |
-| 5 | Files of one show with and without a year in the name form two lookup groups (two prompts) | `pipeline.rs` step 2 | could merge groups by title and resolve the year after |
+| 5 | ~~Files of one show with and without a year in the name form two lookup groups (two prompts)~~ | `pipeline/analyze.rs` `group` | fixed 2026-12-21 for series; movies stay apart (an undated title may be another film) |
 | 6 | Anime episode titles come from TMDB (title cross-reference) or MAL (by id). Later seasons are found through AniList's sequel chain; without a usable chain a MAL list names only season 1 | `Engine::series_for`, `Engine::mal_series` | narrowed 2026-11-02. A franchise with unusual splits may still number differently from TheTVDB |
 | 7 | ComicVine allows 200 requests per hour, so big comic batches with `{t}`/`--comicinfo` are slow | `providers/http.rs` | the cache helps on reruns |
 | 8 | ~~AniList manga search can return light novels~~ | `providers/anilist.rs` | fixed 2026-11-01: novels are filtered from search; light-novel `.epub` files need `--id anilist:N` |
@@ -238,7 +255,9 @@ cargo run -p mrn-cli -- --help
 | Manual search keeps the file's year | Without it, "Dune (1984)" outranked "Dune (2021)" |
 | AppImage as the binary package | User asked for it |
 | iced for the GUI, file dialogs via the XDG portal | User's choice; pure Rust, so the AppImage needs no bundled GTK/Qt; the portal follows the desktop's own dialog |
-| GUI work on a dedicated thread per job | `Chooser::choose` is synchronous and blocks until the user answers |
+| ~~GUI work on a dedicated thread per job~~ → the job is a stream on iced's executor (2026-12-21) | `Chooser` is async now; one runtime is enough |
+| `Chooser` returns a `BoxFuture`, not an `async fn` in the trait | `analyze` takes `&mut dyn Chooser`; async trait methods aren't object-safe |
+| `History` connection behind a `Mutex` | Makes `execute`'s future `Send`; calls are short and never nested |
 | AppImage built with `APPIMAGE_EXTRACT_AND_RUN=1` and `--no-appstream` | Works without FUSE in containers/CI; no AppStream id is settled yet |
 | `mrn.png` committed next to `mrn.svg` | appimagetool rejects an SVG `.DirIcon`; a committed PNG keeps the build free of rsvg/ImageMagick |
 | ComicInfo timestamp computed by hand | The zip `time` feature would pull in the `time` crate for one call |

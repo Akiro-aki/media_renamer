@@ -1,17 +1,17 @@
-//! Background jobs. A rename job runs on its own thread with its own tokio
-//! runtime, because [`Chooser::choose`] blocks until the user answers and must
-//! not block the GUI's executor.
+//! Background jobs. A rename job is a stream of [`Event`]s that iced polls
+//! on its tokio executor (`Task::run`); it takes [`Command`]s back. Waiting
+//! for the user's answer to an uncertain match is just an `await`.
 //!
-//! The job reports through an [`Event`] stream and takes [`Command`]s back.
 //! Dropping the [`Job`] cancels it: pending questions are answered with
-//! "skip" and nothing is applied.
+//! "skip" and nothing is applied. Dropping the stream stops the job at once.
 
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::sync::mpsc;
 
 use anyhow::{Result, bail};
 use futures::channel::mpsc::{UnboundedReceiver, UnboundedSender, unbounded};
+use futures::future::BoxFuture;
+use futures::stream::{BoxStream, StreamExt};
 use mrn_core::MediaKind;
 use mrn_core::config::Config;
 use mrn_core::history::History;
@@ -133,38 +133,37 @@ pub enum Command {
 
 /// A running job. Drop it to cancel.
 pub struct Job {
-    commands: mpsc::Sender<Command>,
+    commands: UnboundedSender<Command>,
 }
 
 impl Job {
     pub fn send(&self, c: Command) {
-        let _ = self.commands.send(c);
+        let _ = self.commands.unbounded_send(c);
     }
 }
 
-/// Start analyzing `request`. The job stops after the preview until it gets
+/// Start analyzing `request`. The job runs while its event stream is polled
+/// (it needs a tokio runtime), and stops after the preview until it gets
 /// [`Command::Apply`].
-pub fn start(request: Request) -> (Job, UnboundedReceiver<Event>) {
+pub fn start(request: Request) -> (Job, BoxStream<'static, Event>) {
     let (events, rx_events) = unbounded();
-    let (commands, rx_commands) = mpsc::channel();
-    std::thread::Builder::new()
-        .name("mrn-job".into())
-        .spawn(move || {
-            let result = tokio::runtime::Builder::new_multi_thread()
-                .worker_threads(2)
-                .enable_all()
-                .build()
-                .map_err(anyhow::Error::from)
-                .and_then(|rt| rt.block_on(run(request, &events, &rx_commands)));
-            if let Err(e) = result {
-                let _ = events.unbounded_send(Event::Error(format!("{e:#}")));
-            }
-        })
-        .expect("spawning a thread");
-    (Job { commands }, rx_events)
+    let (commands, mut rx_commands) = unbounded();
+    let job = async move {
+        if let Err(e) = run(request, &events, &mut rx_commands).await {
+            let _ = events.unbounded_send(Event::Error(format!("{e:#}")));
+        }
+    };
+    // The job's own stream yields nothing; it ends when the job does, which
+    // also drops the event sender and so ends `rx_events`.
+    let driver = futures::stream::once(job).filter_map(|()| async { None });
+    (Job { commands }, futures::stream::select(rx_events, driver).boxed())
 }
 
-async fn run(req: Request, events: &UnboundedSender<Event>, commands: &mpsc::Receiver<Command>) -> Result<()> {
+async fn run(
+    req: Request,
+    events: &UnboundedSender<Event>,
+    commands: &mut UnboundedReceiver<Command>,
+) -> Result<()> {
     let send = |e: Event| {
         let _ = events.unbounded_send(e);
     };
@@ -193,7 +192,10 @@ async fn run(req: Request, events: &UnboundedSender<Event>, commands: &mpsc::Rec
     }
 
     let engine = Engine::new(config, true, false)?;
-    let mut chooser = GuiChooser { events, commands };
+    let mut chooser = GuiChooser {
+        events,
+        commands: &mut *commands,
+    };
     let status = |m: &str| send(Event::Status(m.to_string()));
     let analysis = engine
         .analyze(scanned.files, &opts, &mut chooser, &status)
@@ -208,10 +210,10 @@ async fn run(req: Request, events: &UnboundedSender<Event>, commands: &mpsc::Rec
 
     // Wait for the go-ahead; a dropped job ends here.
     loop {
-        match commands.recv() {
-            Ok(Command::Apply) => break,
-            Ok(Command::Choice(_)) => continue,
-            Err(_) => return Ok(()),
+        match commands.next().await {
+            Some(Command::Apply) => break,
+            Some(Command::Choice(_)) => continue,
+            None => return Ok(()),
         }
     }
 
@@ -256,11 +258,11 @@ async fn run(req: Request, events: &UnboundedSender<Event>, commands: &mpsc::Rec
 
 struct GuiChooser<'a> {
     events: &'a UnboundedSender<Event>,
-    commands: &'a mpsc::Receiver<Command>,
+    commands: &'a mut UnboundedReceiver<Command>,
 }
 
 impl Chooser for GuiChooser<'_> {
-    fn choose(&mut self, req: &ChoiceRequest<'_>) -> Choice {
+    fn choose(&mut self, req: &ChoiceRequest) -> BoxFuture<'_, Choice> {
         let prompt = Prompt {
             kind: req.kind,
             query: req.query.to_string(),
@@ -286,35 +288,37 @@ impl Chooser for GuiChooser<'_> {
                 })
                 .collect(),
         };
-        if self.events.unbounded_send(Event::Choose(Arc::new(prompt))).is_err() {
-            return Choice::Skip;
-        }
-        loop {
-            match self.commands.recv() {
-                Ok(Command::Choice(c)) => return c,
-                Ok(Command::Apply) => continue,
-                Err(_) => return Choice::Skip,
+        let sent = self.events.unbounded_send(Event::Choose(Arc::new(prompt))).is_ok();
+        Box::pin(async move {
+            if !sent {
+                return Choice::Skip;
             }
-        }
+            loop {
+                match self.commands.next().await {
+                    Some(Command::Choice(c)) => return c,
+                    Some(Command::Apply) => continue,
+                    None => return Choice::Skip,
+                }
+            }
+        })
     }
 }
 
-/// Run blocking work (history, undo, config) off the GUI thread.
+/// Run blocking work (history, undo, config) on tokio's blocking pool.
 pub async fn blocking<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> T {
-    let (tx, rx) = futures::channel::oneshot::channel();
-    std::thread::spawn(move || {
-        let _ = tx.send(f());
-    });
-    rx.await.expect("worker thread panicked")
+    tokio::task::spawn_blocking(f).await.expect("blocking task panicked")
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use futures::StreamExt;
 
-    fn next(rx: &mut UnboundedReceiver<Event>) -> Event {
-        futures::executor::block_on(rx.next()).expect("worker ended without finishing")
+    fn runtime() -> tokio::runtime::Runtime {
+        tokio::runtime::Builder::new_multi_thread().enable_all().build().unwrap()
+    }
+
+    fn next(rt: &tokio::runtime::Runtime, rx: &mut BoxStream<'static, Event>) -> Event {
+        rt.block_on(rx.next()).expect("worker ended without finishing")
     }
 
     fn offline_request(home: &std::path::Path) -> Request {
@@ -350,9 +354,10 @@ mod tests {
         std::fs::write(home.join("in/The.Expanse.S02E05.1080p.mkv"), b"x").unwrap();
         std::fs::write(home.join("in/notes.txt"), b"x").unwrap();
 
+        let rt = runtime();
         let (job, mut rx) = start(offline_request(home));
         let preview = loop {
-            match next(&mut rx) {
+            match next(&rt, &mut rx) {
                 Event::Preview(p) => break p,
                 Event::Error(e) => panic!("{e}"),
                 _ => {}
@@ -363,7 +368,7 @@ mod tests {
 
         job.send(Command::Apply);
         let finished = loop {
-            match next(&mut rx) {
+            match next(&rt, &mut rx) {
                 Event::Finished(f) => break f,
                 Event::Error(e) => panic!("{e}"),
                 _ => {}
@@ -380,9 +385,9 @@ mod tests {
 
         // A dropped job stops after the preview without touching files.
         let (job, mut rx) = start(offline_request(home));
-        while !matches!(next(&mut rx), Event::Preview(_)) {}
+        while !matches!(next(&rt, &mut rx), Event::Preview(_)) {}
         drop(job);
-        assert!(futures::executor::block_on(rx.next()).is_none());
+        assert!(rt.block_on(rx.next()).is_none());
         assert!(home.join("in/The.Expanse.S02E05.1080p.mkv").exists());
     }
 }
