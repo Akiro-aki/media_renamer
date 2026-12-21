@@ -50,11 +50,28 @@ pub struct Http {
 
 impl Http {
     pub fn new(opts: HttpOptions) -> Result<Http> {
-        let client = reqwest::Client::builder()
-            .user_agent(USER_AGENT)
-            .timeout(Duration::from_secs(30))
-            .connect_timeout(Duration::from_secs(10))
-            .build()?;
+        let builder = || {
+            reqwest::Client::builder()
+                .user_agent(USER_AGENT)
+                .timeout(Duration::from_secs(30))
+                .connect_timeout(Duration::from_secs(10))
+        };
+        // The system's certificates; without any (a minimal container has no
+        // CA bundle), Mozilla's, so even an offline run doesn't fail here.
+        let client = match builder().build() {
+            Ok(c) => c,
+            Err(system) => {
+                let roots = webpki_root_certs::TLS_SERVER_ROOT_CERTS
+                    .iter()
+                    .filter_map(|der| reqwest::Certificate::from_der(der).ok());
+                let client = builder()
+                    .tls_certs_only(roots)
+                    .build()
+                    .with_context(|| format!("could not set up HTTPS: {}", anyhow::Error::from(system)))?;
+                tracing::warn!("no usable CA certificates on this system; using the ones built into mrn");
+                client
+            }
+        };
         Ok(Http {
             client,
             opts,

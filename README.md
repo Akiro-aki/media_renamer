@@ -1,8 +1,11 @@
 # mrn: media renamer
 
-A FileBot-style renamer for Linux. It reads messy file names, matches them
-against online databases, and renames or moves them into a clean library
-layout for Jellyfin, Plex, Kodi, Kavita or Komga.
+mrn renames your movies, TV, anime, comics and manga into a clean library for Jellyfin, Plex,
+Kodi, Kavita or Komga. It reads each messy file name, finds the show, film or book online, and
+shows you every new name before anything moves. Every change can be undone. It runs on Linux,
+from the terminal or in a window.
+
+![The preview: each file's old name above its new path, with the match and how sure it is](docs/screenshots/preview-dark.png)
 
 | Media  | Matched with | API key |
 |--------|--------------|---------|
@@ -11,37 +14,63 @@ layout for Jellyfin, Plex, Kodi, Kavita or Komga.
 | Manga  | AniList, then [MangaBaka](https://mangabaka.org), then MangaDex; volume covers from MangaDex | none |
 | Comics | [ComicVine](https://comicvine.gamespot.com/api/) | free key; without one, files are named from the file name |
 
-## Graphical interface
+```sh
+mrn rename ~/Downloads -o ~/Media -n     # see what would happen
+mrn rename ~/Downloads -o ~/Media        # do it (asks first)
+mrn undo                                 # put everything back
+```
 
-`mrn-gui` (or `mrn gui`) does the same as `mrn rename`, in a window:
+## The app
 
-1. **Add files…** or **Add folder…**, and optionally a **Library folder** to move them into.
-2. Pick the media type, action, naming preset and extras, then **Preview**.
-3. If a match is uncertain, pick the right title from the list, search with another title, or skip.
-4. Check the new names and press **Move N files**. **Undo** reverts the batch right away; the
-   **History** tab lists every batch, from the CLI too, with an Undo button each.
+`mrn-gui` (or `mrn gui`) does what `mrn rename` does, in a window.
 
-The **Settings** tab stores your TMDB and ComicVine keys in the config file and opens the file
-for everything else. The AppImage opens the GUI when you start it from your app menu or file
-manager, and behaves as the `mrn` CLI when you run it in a terminal.
+1. Add files or folders, and optionally a library folder to move them into. Pick the media type,
+   action and naming, then **Preview**. The app remembers your sources and options for next time.
+2. The preview lists every file: its old name, and its new path with the file name in bold. Untick
+   a row to leave it out. **Match again** looks a file up again and asks you which entry it is.
+3. When mrn isn't sure of a match, a panel opens beside the preview. Pick the right entry,
+   search with another title, or skip those files. Your pick is remembered for later previews.
+4. Press **Move N files**. **Undo** reverts the batch; **History** lists every batch, including
+   ones made from the terminal.
+
+![Picking the right entry when a match is uncertain](docs/screenshots/match-picker-light.png)
+
+**Settings** edits the config file for you, keeping its comments: a library folder per media
+type, naming with a live example for each type, metadata language, title language and episode
+order, the order sources are searched in, and API keys. The app follows your desktop's light or
+dark mode.
+
+![Settings: library folders, and naming with a live example for each type or what is wrong with a template](docs/screenshots/settings-dark.png)
 
 ## Install
 
-### AppImage (any x86_64 distro)
-
-One self-contained file with the CLI and the GUI. It needs glibc 2.35 or newer
-(Ubuntu 22.04+, Debian 12+, Fedora 36+, Arch) and, for the GUI, a Vulkan or OpenGL driver.
-Download it from the [releases page](https://github.com/Akiro-aki/media_renamer/releases).
+### Arch Linux and CachyOS
 
 ```sh
-install -Dm755 mrn-0.3.0-x86_64.AppImage ~/.local/bin/mrn
+git clone https://github.com/Akiro-aki/media_renamer
+cd media_renamer/packaging/arch
+makepkg -si
+```
+
+This builds the v1.0.0 release and installs `mrn`, `mrn-gui`, the menu entry, the man page and
+shell completions.
+
+### AppImage (any x86_64 distro)
+
+One file with the command and the app. It needs glibc 2.35 or newer (Ubuntu 22.04+,
+Debian 12+, Fedora 36+, Arch) and, for the app, a Vulkan or OpenGL driver. Download it from the
+[releases page](https://github.com/Akiro-aki/media_renamer/releases).
+
+```sh
+install -Dm755 mrn-1.0.0-x86_64.AppImage ~/.local/bin/mrn
 mrn config init          # writes ~/.config/mrn/config.toml
 mrn gui                  # or double-click the AppImage
 ```
 
-`~/.local/bin` must be on your `PATH`. To get a menu entry, use AppImageLauncher
-or Gear Lever, or copy `mrn.desktop` from `packaging/appimage/` to
-`~/.local/share/applications/` and change its `Exec=` to the AppImage's path. Shell completions and a man page:
+Started from your app menu or file manager, the AppImage opens the app; in a terminal it is the
+`mrn` command. `~/.local/bin` must be on your `PATH`. For a menu entry, use AppImageLauncher or
+Gear Lever, or copy `packaging/appimage/mrn.desktop` to `~/.local/share/applications/` and set its
+`Exec=` to the AppImage's path. Shell completions and the man page:
 
 ```sh
 mrn completions fish > ~/.config/fish/completions/mrn.fish
@@ -50,35 +79,25 @@ mrn completions zsh  > ~/.zfunc/_mrn          # a directory in your $fpath
 mrn man | man -l -
 ```
 
-If FUSE isn't available (some containers), run it with
-`--appimage-extract-and-run` or set `APPIMAGE_EXTRACT_AND_RUN=1`.
-
-Build the AppImage yourself (output goes to `dist/`):
-
-```sh
-packaging/appimage/build.sh               # host toolchain
-packaging/appimage/build.sh --container   # in Debian bookworm (podman/docker): runs on most distros
-```
-
-The script uses `appimagetool` from `PATH` (or `APPIMAGETOOL=/path`) and
-otherwise downloads it from the AppImage project's GitHub releases. A host
-build needs the same or newer glibc on the target as the build machine
-(the script prints the minimum), which on a rolling distro is very recent;
-use `--container` for releases (it measured glibc 2.35: Ubuntu 22.04+, Debian 12+, Fedora 36+).
+Without FUSE (some containers), run it with `--appimage-extract-and-run` or set
+`APPIMAGE_EXTRACT_AND_RUN=1`. To build it yourself: `packaging/appimage/build.sh --container`
+(podman or docker; the output goes to `dist/`).
 
 ### From source
 
 ```sh
 cargo install --path crates/mrn-cli
-cargo install --path crates/mrn-gui      # optional, the GUI
+cargo install --path crates/mrn-gui      # optional, the app
 mrn config init
 ```
 
-The GUI needs a Vulkan or OpenGL driver and Wayland or X11 at runtime; nothing extra at build time.
+Needs Rust 1.89 or newer. The app needs a Vulkan or OpenGL driver and Wayland or X11 when it runs.
 
-Put your keys in the config file (or the GUI's Settings tab), or set `TMDB_API_KEY`,
+### API keys
+
+Put your keys in the config file or the app's Settings, or set `TMDB_API_KEY`,
 `COMICVINE_API_KEY`, `TVDB_API_KEY` and `TVDB_PIN`. TheTVDB keys come from your account
-dashboard on thetvdb.com; the PIN is only needed for keys that ask for a subscriber PIN.
+dashboard on thetvdb.com; the PIN is only needed for keys that ask for one.
 
 ## Usage
 
@@ -142,7 +161,7 @@ Set per-kind templates under `[format]` in the config.
 
 Anime and manga are searched in the order set under `[providers]` in the config;
 the first confident match wins. `--providers` overrides it for one run, and the
-GUI's Settings tab shows the current order.
+app's Settings changes it.
 
 ```toml
 [providers]
@@ -219,10 +238,11 @@ TMDB API but is not endorsed or certified by TMDB), [AniList](https://anilist.co
 ## Layout
 
 - `crates/mrn-core`: library (parse → detect → providers/matcher → format → ops/history, extras).
-  The `pipeline` module is the API a GUI would use.
+  The `pipeline` module is the API both front ends use.
 - `crates/mrn-cli`: the `mrn` binary.
 - `crates/mrn-gui`: the `mrn-gui` binary (iced).
 - `packaging/appimage`: AppImage build script, `AppRun`, desktop entry, icon.
+- `packaging/arch/PKGBUILD`: the Arch package.
 - `crates/mrn-core/tests/fixtures/filenames.toml`: parser corpus. Add a case
   when you find a file name that parses wrong.
 
@@ -230,3 +250,7 @@ TMDB API but is not endorsed or certified by TMDB), [AniList](https://anilist.co
 cargo test --workspace
 cargo clippy --workspace --all-targets -- -D warnings
 ```
+
+## License
+
+MIT or Apache 2.0, at your option ([LICENSE-MIT](LICENSE-MIT), [LICENSE-APACHE](LICENSE-APACHE)).

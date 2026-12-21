@@ -1,6 +1,6 @@
 # Development log and handoff
 
-Last updated: **2026-12-21** (sessions 2–5: AppImage packaging, small fixes, the GUI, complete undo, more providers; session 6: revamp phase 0). Start here when
+Last updated: **2026-12-21** (sessions 2–5: AppImage packaging, small fixes, the GUI, complete undo, more providers; session 6: the revamp, phases 0–4, toward v1.0.0). Start here when
 you pick the project up again. Architecture details are in
 [ARCHITECTURE.md](ARCHITECTURE.md).
 
@@ -146,6 +146,23 @@ phase 2 rebuilt GUI, phase 3 finish v1 (live checks), phase 4 ship v1.0 (PKGBUIL
   TheTVDB's `dvd` season type, a warning when a show has no such order), per-run `--title` and
   `--lang`, and the same in the GUI (Rename options, Settings → Metadata).
 
+### Session 6, continued: revamp phase 4, v1.0.0 ready to ship (branch `revamp-phase4`, on top of phase 3)
+
+- Version 1.0.0; `repository` set (no more manifest warnings); unused `thiserror` removed;
+  `LICENSE-MIT` and `LICENSE-APACHE` added (the license was declared but had no files).
+- `packaging/arch/PKGBUILD` (name `mrn`, free in the repos and the AUR). Built with `makepkg`
+  from a working-tree tarball: `check()` ran the full test suite, the package holds both
+  binaries, desktop entry, icons, man page, completions and licenses; the packaged CLI and GUI
+  ran. Its `sha256sums` is `SKIP` until the v1.0.0 tag exists (see "Releasing").
+- AppImage built with `build.sh --container` (needs glibc 2.35) and run in an `ubuntu:22.04`
+  container. That found a bug: with no CA bundle on the system (minimal images), even
+  `--offline` failed, because building the HTTPS client errored. `Http::new` now falls back to
+  Mozilla's roots (`webpki-root-certs`) with a warning; checked by hiding the system certs
+  (`SSL_CERT_FILE`/`SSL_CERT_DIR` at an empty folder): offline works, and a live AniList
+  lookup verifies with the bundled roots.
+- README restructured for v1 with three screenshots (`docs/screenshots/`, from the snapshot
+  test), Arch install, and a license section.
+
 ### Verified
 
 - `cargo test --workspace` passes: 84 core unit tests (plus 1 ignored live AniList test), the corpus (157 cases), 4 recorded-response tests, 15 pipeline integration tests, 7 CLI tests, 5 golden tests and 1 GUI worker test (plus an ignored GUI snapshot test).
@@ -177,7 +194,7 @@ phase 2 rebuilt GUI, phase 3 finish v1 (live checks), phase 4 ship v1.0 (PKGBUIL
    test (preview → apply → undo, cancel), and that the window opens on Hyprland from the
    container-built AppImage via `mrn gui` and via a no-terminal launch. Not checked: the
    portal file dialogs, a real uncertain-match pick, and X11 drag and drop.
-5. The AppImage hasn't been tried on another distro.
+5. ~~The AppImage on another distro~~ (2026-12-21, Ubuntu 22.04 in a container; see phase 4).
 6. `hardlink` and `symlink` were unit-tested in a tempdir only, never through the CLI on real media.
 7. **Jikan (MAL) against the real API.** `api.jikan.moe` was unreachable in both sessions (it refused
    connections on 2026-11-02 while other hosts worked); only wiremock tests built from Jikan's
@@ -211,6 +228,16 @@ cargo run -p mrn-cli -- --help
   `/home` is small: the debug dir there grew to 14 GB and filled the disk in session 4. If a build fails with
   "No space left on device", `rm -rf ~/.cache/cargo-target/media_renamer/debug` (it rebuilds in a few minutes).
 - **Git:** `master` on https://github.com/Akiro-aki/media_renamer. Tags `v0.1.0` (CLI), `v0.2.0` (GUI) and `v0.3.0` (more providers, TheTVDB, covers), each released with an AppImage. Build release AppImages with `packaging/appimage/build.sh --container`.
+- **Releasing** (as Akiro-aki; no mention of Claude in the notes):
+  1. Bump `version` in the workspace `Cargo.toml` and `pkgver` in `packaging/arch/PKGBUILD`; merge to `master`.
+  2. Tag `vX.Y.Z` on `master` and push the tag.
+  3. `packaging/appimage/build.sh --container`, then `sha256sum` the AppImage into `SHA256SUMS`.
+  4. Publish the GitHub release with the AppImage and `SHA256SUMS`.
+  5. Put the tag tarball's sha256 into the PKGBUILD's `sha256sums` (it is `SKIP` until the tag
+     exists): `curl -sL <url>/archive/refs/tags/vX.Y.Z.tar.gz | sha256sum`.
+  6. Test the package: in `packaging/arch`, run `makepkg -si`. To test before tagging, put
+     `git ls-files -co --exclude-standard | tar ... --transform 's|^|media_renamer-X.Y.Z/|'` as
+     `mrn-X.Y.Z.tar.gz` next to a copy of the PKGBUILD; makepkg uses a local file of that name.
 
 ## Conventions
 
