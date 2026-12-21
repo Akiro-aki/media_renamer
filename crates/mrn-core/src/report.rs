@@ -50,7 +50,7 @@ pub struct RowReport {
     /// Target relative to the library root (or the source folder).
     pub to: Option<String>,
     pub target: Option<String>,
-    /// `ready`, `overwrite`, `skipped` or `unmatched`.
+    /// `ready`, `overwrite`, `skipped`, `unmatched` or `left_out`.
     pub state: &'static str,
     /// Why a row is skipped or unmatched.
     pub reason: Option<String>,
@@ -67,6 +67,7 @@ impl RowReport {
             RowState::Overwrite => ("overwrite", None),
             RowState::Skipped(r) => ("skipped", Some(r.clone())),
             RowState::Unmatched(r) => ("unmatched", Some(r.clone())),
+            RowState::LeftOut => ("left_out", None),
         };
         RowReport {
             kind: row.kind,

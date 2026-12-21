@@ -1,25 +1,62 @@
 //! Small shared view helpers.
 
-use iced::widget::{container, text};
-use iced::{Element, Theme};
+use iced::font::Weight;
+use iced::widget::{container, row, text};
+use iced::{Element, Font};
+
+use crate::theme::{self, Tone};
+
+pub const BOLD: Font = Font {
+    weight: Weight::Semibold,
+    ..Font::DEFAULT
+};
 
 /// Secondary (dimmed) small text.
 pub fn dim<'a, M: 'a>(s: impl text::IntoFragment<'a>) -> Element<'a, M> {
-    text(s).size(13).style(text::secondary).into()
+    text(s).size(13).style(theme::dim).into()
 }
 
-/// A titled, bordered box.
-pub fn card<'a, M: 'a>(content: impl Into<Element<'a, M>>) -> Element<'a, M> {
+/// A screen's title.
+pub fn title<'a, M: 'a>(s: impl text::IntoFragment<'a>) -> Element<'a, M> {
+    text(s).size(22).font(BOLD).into()
+}
+
+/// A section heading inside a screen.
+pub fn heading<'a, M: 'a>(s: impl text::IntoFragment<'a>) -> Element<'a, M> {
+    text(s).size(15).font(BOLD).into()
+}
+
+/// A raised box around a group of controls.
+pub fn panel<'a, M: 'a>(content: impl Into<Element<'a, M>>) -> Element<'a, M> {
     container(content)
-        .padding(12)
+        .padding(14)
         .width(iced::Fill)
-        .style(container::bordered_box)
+        .style(theme::panel)
         .into()
 }
 
-/// A small coloured label, e.g. a match score.
-pub fn badge<'a, M: 'a>(s: impl text::IntoFragment<'a>, style: fn(&Theme) -> text::Style) -> Element<'a, M> {
-    text(s).size(12).style(style).into()
+/// A small tinted label: a row's state, a batch's status.
+pub fn chip<'a, M: 'a>(label: impl text::IntoFragment<'a>, tone: Tone) -> Element<'a, M> {
+    container(text(label).size(12))
+        .padding([1, 8])
+        .style(theme::chip(tone))
+        .into()
+}
+
+/// A target path with its folders quiet and the file name strong, so the
+/// eye finds where each file lands.
+pub fn path<'a, M: 'a>(p: &str, size: u16) -> Element<'a, M> {
+    let (folders, name) = match p.rfind('/') {
+        Some(i) => (p[..=i].to_string(), p[i + 1..].to_string()),
+        None => (String::new(), p.to_string()),
+    };
+    // Wraps as a whole: a long name moves under its folders.
+    row![
+        text(folders).size(f32::from(size)).style(theme::dim),
+        text(name).size(f32::from(size)).font(BOLD),
+    ]
+    .wrap()
+    .into()
 }
 
 /// Shorten to `max` characters with an ellipsis.
@@ -32,23 +69,30 @@ pub fn truncate(s: &str, max: usize) -> String {
     out
 }
 
-/// Status colours readable on both light and dark themes (the stock
-/// `text::success` green is too dark on dark backgrounds).
-fn tone(theme: &Theme, dark: (u8, u8, u8), light: (u8, u8, u8)) -> text::Style {
-    let (r, g, b) = if theme.extended_palette().is_dark { dark } else { light };
-    text::Style {
-        color: Some(iced::Color::from_rgb8(r, g, b)),
-    }
+/// A text field in mrn's style.
+pub fn input<'a, M: Clone + 'a>(placeholder: &str, value: &str) -> iced::widget::TextInput<'a, M> {
+    iced::widget::text_input(placeholder, value).style(theme::input).padding([6, 10])
 }
 
-pub fn ok(theme: &Theme) -> text::Style {
-    tone(theme, (0x7d, 0xd8, 0x9f), (0x1b, 0x7a, 0x43))
+/// A drop-down list in mrn's style.
+pub fn select<'a, T, L, V, M>(
+    options: L,
+    selected: Option<V>,
+    on_select: impl Fn(T) -> M + 'a,
+) -> iced::widget::PickList<'a, T, L, V, M>
+where
+    T: ToString + PartialEq + Clone + 'a,
+    L: std::borrow::Borrow<[T]> + 'a,
+    V: std::borrow::Borrow<T> + 'a,
+    M: Clone + 'a,
+{
+    iced::widget::pick_list(options, selected, on_select)
+        .style(theme::select)
+        .menu_style(theme::menu)
+        .padding([6, 10])
 }
 
-pub fn warn(theme: &Theme) -> text::Style {
-    tone(theme, (0xf2, 0xc0, 0x5c), (0x9a, 0x62, 0x00))
-}
-
-pub fn bad(theme: &Theme) -> text::Style {
-    tone(theme, (0xff, 0x8a, 0x80), (0xb3, 0x26, 0x1e))
+/// A checkbox in mrn's style.
+pub fn check<'a, M: 'a>(on: bool) -> iced::widget::Checkbox<'a, M> {
+    iced::widget::checkbox(on).style(theme::check)
 }

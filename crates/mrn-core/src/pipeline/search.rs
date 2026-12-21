@@ -6,6 +6,7 @@ use super::{Choice, ChoiceRequest, Chooser, Engine, Match, Options};
 use crate::MediaKind;
 use crate::config::ProviderOrder;
 use crate::matcher::{self, Scored};
+use crate::providers::ForcedId;
 
 pub(super) enum GroupState {
     Matched(Match),
@@ -19,6 +20,10 @@ pub(super) struct Group {
     pub(super) query: String,
     pub(super) year: Option<u16>,
     pub(super) members: Vec<usize>,
+    /// An entry picked for one of the files ([`super::Override::Id`]).
+    pub(super) forced: Option<ForcedId>,
+    /// Ask the chooser even for a confident match ([`super::Override::Ask`]).
+    pub(super) ask: bool,
 }
 
 pub(super) struct SearchResult {
@@ -38,6 +43,12 @@ impl Engine {
                 Err(e) => GroupState::Failed(format!("{e:#}")),
             });
         }
+        if let Some(forced) = &g.forced {
+            return Ok(match self.lookup(forced, g.kind).await {
+                Ok(c) => GroupState::Matched(Match::new(c, 1.0)),
+                Err(e) => GroupState::Failed(format!("{e:#}")),
+            });
+        }
         if self.providers.for_kind(g.kind, &opts.providers).is_empty() {
             let reason = self
                 .providers
@@ -52,6 +63,10 @@ impl Engine {
             };
         }
         match self.search(g.kind, &g.query, g.year, opts.threshold, &opts.providers).await {
+            Ok(SearchResult {
+                accepted: Some(_),
+                candidates,
+            }) if g.ask => Err(SearchNeedsChoice::Ask(candidates)),
             Ok(SearchResult {
                 accepted: Some(best),
                 ..

@@ -7,10 +7,10 @@ roadmap, see [DEVELOPMENT.md](DEVELOPMENT.md). For user docs, see the [README](.
 
 ```
  ┌──────── mrn-cli (bin "mrn") ────────┐   ┌──────── mrn-gui (bin "mrn-gui", iced) ───────┐
- │ main.rs   clap args, dispatch       │   │ main.rs        app shell, tabs, file drop    │
- │ rename.rs rename + info, confirm    │   │ worker.rs      job stream, GuiChooser        │
- │ ui.rs     PromptChooser, spinner    │   │ rename_tab.rs  sources, options, preview     │
- │ manage.rs history/undo/config/cache │   │ history_tab.rs / settings_tab.rs / widgets.rs│
+ │ main.rs   clap args, dispatch       │   │ main.rs      shell, sidebar, theme, drop     │
+ │ rename.rs rename + info, confirm    │   │ worker.rs    job stream, GuiChooser          │
+ │ ui.rs     PromptChooser, spinner    │   │ rename/      state, update, view (preview)   │
+ │ manage.rs history/undo/config/cache │   │ history_tab / settings_tab / saved / theme   │
  └──────────────────┬──────────────────┘   └───────────────────────┬──────────────────────┘
                     └──────── pipeline::Engine + preview::Preview ──┘
 ┌──────────────────────────── mrn-core (lib) ──────────────────────────────┐
@@ -26,8 +26,26 @@ same `preview::Preview`; they differ only in their `Chooser`.
 
 ### The GUI (`mrn-gui`)
 
-- iced 0.14 (Elm-style: `update`/`view`), system light/dark theme, file pickers through the
-  XDG desktop portal (`rfd` with `xdg-portal`, so no GTK is linked).
+- iced 0.14 (Elm-style: `update`/`view`), file pickers through the XDG desktop portal (`rfd`
+  with `xdg-portal`, so no GTK is linked).
+- Look: `theme.rs` holds two palettes (slate with an amber accent; cool light grey with a deep
+  amber) chosen by the system's mode (`iced::system::theme()` at start, `theme_changes()` after),
+  and every shared style (panels, chips, buttons, inputs, the picker's amber edge). `widgets.rs`
+  has the helpers; `widgets::path` draws a target with its folders dim and the file name strong.
+- Layout: a sidebar (Rename, History, Settings) and one screen beside it. Rename shows its
+  sources and options, folded into one summary line once a preview is up. The preview is a table:
+  include checkbox, state chip, old name over new path, match id and certainty, "Match again".
+  An uncertain match opens a side panel beside the page, not a modal, so the table stays readable.
+- Leaving a row out sends `Command::Replan(left_out)`: the worker calls
+  `Engine::plan_excluding` and sends a new `Preview` (with `LeftOut` rows). Exclusion happens
+  before conflict planning because chain renames make filtering a finished plan unsafe.
+- "Match again" restarts the preview with `Override::Ask` on that file (and drops remembered picks
+  for its series). A pick in the side panel is remembered as `Override::Id` for the files it
+  covered, so later previews of the same sources don't ask again. Changing sources or the media
+  type forgets them.
+- `saved.rs` keeps the Rename screen's last sources and options in `$XDG_DATA_HOME/mrn/gui.json`,
+  written on each Preview. `App::with(saved, paths)` takes it as an argument so snapshot tests
+  don't read the real file.
 - A rename job (`worker::start`) is a stream of `Event`s (status, `Choose` prompt, `Preview`,
   progress, `Finished`) that the GUI runs with `Task::run` on iced's tokio executor: the job
   future is merged into the event stream, so polling the stream drives the job. No thread or
@@ -37,7 +55,11 @@ same `preview::Preview`; they differ only in their `Chooser`.
   answer "skip" and nothing is applied. Changing any option drops the job (the preview is stale).
   Events carry a job id so a cancelled job's late events are ignored.
 - History, undo and config writes run on tokio's blocking pool (`worker::blocking`).
-- Settings edits only `[api]` through `config::save_api_keys` (toml_edit, keeps comments, 0600).
+- Settings edits library folders (`[output]`), the preset and per-type templates (`[general]`,
+  `[format]`, each with a live `format::sample` rendering or its error), the provider order per
+  list (`[providers]`, only sources `OrderList::allowed` permits) and API keys. One Save turns
+  the differences into `config::save_values` edits: toml_edit keeps comments, the result must
+  still load and validate before the file is replaced, and the file stays 0600.
 - Drag and drop works on X11 only: winit has no Wayland DnD yet.
 
 ## Source map
@@ -397,7 +419,7 @@ fails and the existing file stays.
 |---|---|
 | unit tests (74, plus 1 ignored live AniList test) in `mrn-core/src/**` | template, sanitize, presets, matcher, ops (incl. chain renames, replace via trash), history (incl. trash restore, ComicInfo and cover revert, migration), trash, cache, http (wiremock, incl. unreachable-host skip), each provider (wiremock, several on trimmed real responses in `tests/fixtures/`), extras (incl. Komga sidecars), nfo, comicinfo, cover (Kavita's cover-name cases), scan, config template |
 | `mrn-core/tests/parser_corpus.rs` | 157 filename cases from `fixtures/filenames.toml` |
-| `mrn-core/tests/pipeline.rs` (14) | full TV + movie + anime (AniList→TMDB cross-ref) flow with nfo, execute, undo; uncertain match fail/ask/search; `--id` and `--offline`; provider order and cross-site ids; MAL fallbacks and episode titles without a TMDB key; later seasons via the sequel chain; manga falling back to MangaBaka; ComicInfo details then undo; Kavita embedded covers and Komga sidecars then undo; TheTVDB first for anime episode titles with TMDB filling gaps; one search for a show's dated and undated files |
+| `mrn-core/tests/pipeline.rs` (15) | full TV + movie + anime (AniList→TMDB cross-ref) flow with nfo, execute, undo; uncertain match fail/ask/search; `--id` and `--offline`; provider order and cross-site ids; MAL fallbacks and episode titles without a TMDB key; later seasons via the sequel chain; manga falling back to MangaBaka; ComicInfo details then undo; Kavita embedded covers and Komga sidecars then undo; TheTVDB first for anime episode titles with TMDB filling gaps; one search for a show's dated and undated files; "match again" and remembered picks |
 | `mrn-cli/tests/cli.rs` (7) | real binary in isolated XDG dirs: rename/history/undo, `--conflict override` → trash → undo, `--yes` needed without a TTY, missing TMDB key message, config init/show masking, info, bad template, completions/man |
 | `mrn-cli/tests/golden.rs` (5) | golden files in `mrn-cli/tests/golden/`: every corpus name through `rename -n --offline --json` (full JSON for jellyfin, one line per file for plex, kodi, anime, kavita, komga and in place), `info --json`, `history --json` before and after undo. Temp paths become `$HOME`, `created` becomes 0. Rewrite after an intended change with `MRN_BLESS=1 cargo test -p mrn-cli --test golden` and review the diff |
 | `mrn-gui` `worker::tests` (1) | the GUI's job thread headless: offline preview → apply → undo, and cancel after preview leaves files alone |

@@ -195,6 +195,7 @@ fn print_preview(preview: &Preview, total: usize) {
                 println!("  {} {}", style("–").yellow(), style(format!("skipped: {reason}")).yellow());
             }
             RowState::Unmatched(reason) => println!("  {} {}", style("✗").red(), style(reason).red()),
+            RowState::LeftOut => println!("  {} {}", style("–").dim(), style("left out").dim()),
         }
     }
     println!();

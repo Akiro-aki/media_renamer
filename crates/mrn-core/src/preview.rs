@@ -16,6 +16,8 @@ pub enum RowState {
     Skipped(String),
     /// No target: no match, lookup failed, or the template failed.
     Unmatched(String),
+    /// Named, but the user left it out of the plan.
+    LeftOut,
 }
 
 impl RowState {
@@ -51,6 +53,7 @@ pub struct Preview {
     pub ready: usize,
     pub skipped: usize,
     pub unmatched: usize,
+    pub left_out: usize,
     /// No file goes into a library root: a plain rename.
     pub in_place: bool,
 }
@@ -94,6 +97,36 @@ impl Preview {
                 state,
             });
         }
+        // Named items missing from the plan were left out by the user.
+        let planned: std::collections::HashSet<usize> = plan.iter().map(|p| p.tag).collect();
+        for (i, meta) in analysis.items.iter().enumerate() {
+            let Ok(target) = &meta.target else { continue };
+            if planned.contains(&i) {
+                continue;
+            }
+            p.left_out += 1;
+            let base = meta
+                .output_root
+                .clone()
+                .or_else(|| meta.file.path.parent().map(Path::to_path_buf))
+                .unwrap_or_default();
+            p.rows.push(PreviewRow {
+                item: i,
+                kind: meta.kind,
+                source: meta.file.path.clone(),
+                from: relative(&meta.file.path, &meta.file.root),
+                to: Some(relative(target, &base)),
+                target: Some(target.clone()),
+                sidecars: meta.file.sidecars.len(),
+                matched: meta.matched.as_ref().map(|m| m.candidate.label()),
+                matched_id: meta
+                    .matched
+                    .as_ref()
+                    .map(|m| format!("{}:{}", m.candidate.source(), m.candidate.id)),
+                score: meta.matched.as_ref().map(|m| m.score),
+                state: RowState::LeftOut,
+            });
+        }
         for (i, meta) in analysis.items.iter().enumerate() {
             let Err(reason) = &meta.target else { continue };
             p.unmatched += 1;
@@ -122,6 +155,9 @@ impl Preview {
         }
         if self.unmatched > 0 {
             parts.push(format!("{} not matched", self.unmatched));
+        }
+        if self.left_out > 0 {
+            parts.push(format!("{} left out", self.left_out));
         }
         parts.join(", ")
     }

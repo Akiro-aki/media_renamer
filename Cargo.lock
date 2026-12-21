@@ -2547,6 +2547,8 @@ dependencies = [
  "iced_test",
  "mrn-core",
  "rfd",
+ "serde",
+ "serde_json",
  "tempfile",
  "tokio",
 ]
