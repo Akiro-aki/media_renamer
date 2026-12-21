@@ -4,6 +4,7 @@ description = "Core library for mrn: parse, match, format and rename media files
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 rust-version.workspace = true
 
 [dependencies]
@@ -14,11 +15,12 @@ futures = "0.3.34"
 libc = "0.2.191"
 regex = "1.13.1"
 reqwest = { version = "0.13.5", default-features = false, features = ["rustls", "json", "gzip", "query"] }
+# Mozilla's roots, for systems without a CA bundle (minimal containers).
+webpki-root-certs = "1.0.11"
 rusqlite = { version = "0.41.1", features = ["bundled"] }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
 strsim = "0.11.1"
-thiserror = "2.0.21"
 tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "sync", "time", "fs"] }
 toml = "1.1.8"
 toml_edit = "0.25"

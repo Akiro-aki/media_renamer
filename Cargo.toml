@@ -3,10 +3,10 @@ resolver = "3"
 members = ["crates/mrn-core", "crates/mrn-cli", "crates/mrn-gui"]
 
 [workspace.package]
-version = "0.3.0"
+version = "1.0.0"
 edition = "2024"
 license = "MIT OR Apache-2.0"
-repository = ""
+repository = "https://github.com/Akiro-aki/media_renamer"
 rust-version = "1.89"
 
 [profile.release]
