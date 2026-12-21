@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use mrn_core::config::{Config, Extras};
 use mrn_core::history::History;
-use mrn_core::pipeline::{Choice, ChoiceRequest, Chooser, Engine, Options, SkipUncertain};
+use mrn_core::pipeline::{BoxFuture, Choice, ChoiceRequest, Chooser, Engine, Options, SkipUncertain};
 use mrn_core::providers::anilist::Anilist;
 use mrn_core::providers::comicvine::ComicVine;
 use mrn_core::providers::http::{Http, HttpOptions};
@@ -207,9 +207,9 @@ async fn tv_movie_anime_end_to_end_with_undo() {
 struct Scripted(Vec<Choice>, Vec<String>);
 
 impl Chooser for Scripted {
-    fn choose(&mut self, req: &ChoiceRequest<'_>) -> Choice {
-        self.1.push(req.query.to_string());
-        self.0.remove(0)
+    fn choose(&mut self, req: &ChoiceRequest) -> BoxFuture<'_, Choice> {
+        self.1.push(req.query.clone());
+        Box::pin(std::future::ready(self.0.remove(0)))
     }
 }
 
@@ -798,4 +798,50 @@ async fn later_seasons_through_the_sequel_chain() {
             "tmdb key: {tmdb_key}"
         );
     }
+}
+
+/// Known issue 5: a show's files with and without a year are one lookup.
+#[tokio::test]
+async fn undated_files_join_the_dated_series() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/search/tv"))
+        .and(query_param("query", "Doctor Who"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({"results": [
+            {"id": 57243, "name": "Doctor Who", "first_air_date": "2005-03-26"},
+            {"id": 121, "name": "Doctor Who", "first_air_date": "1963-11-23"}
+        ]})))
+        .expect(1)
+        .mount(&server)
+        .await;
+    mock(&server, "/tv/57243", None, json!({
+        "id": 57243, "name": "Doctor Who", "first_air_date": "2005-03-26",
+        "seasons": [{"season_number": 1}]
+    }))
+    .await;
+    mock(&server, "/tv/57243/season/1", None, json!({"episodes": [
+        {"season_number": 1, "episode_number": 1, "name": "Rose"},
+        {"season_number": 1, "episode_number": 2, "name": "The End of the World"}
+    ]}))
+    .await;
+    let engine = engine(&server);
+    let d = tempfile::tempdir().unwrap();
+    touch(d.path(), "Doctor.Who.2005.S01E01.mkv");
+    touch(d.path(), "Doctor.Who.S01E02.mkv");
+    let files = scan(&[d.path().to_path_buf()], true).unwrap().files;
+
+    let mut opts = Options::from_config(&engine.config);
+    opts.interactive = false;
+    let a = engine.analyze(files, &opts, &mut SkipUncertain, &|_| {}).await.unwrap();
+    let mut names: Vec<String> = a
+        .items
+        .iter()
+        .map(|i| i.target.as_ref().unwrap().file_name().unwrap().to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    assert_eq!(
+        names,
+        ["Doctor Who - S01E01 - Rose.mkv", "Doctor Who - S01E02 - The End of the World.mkv"]
+    );
+    // `expect(1)` on the search is checked when the server drops.
 }

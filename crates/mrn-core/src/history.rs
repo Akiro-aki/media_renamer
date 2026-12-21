@@ -12,6 +12,7 @@ use std::fs;
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, MutexGuard};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context, Result, bail};
@@ -117,7 +118,8 @@ pub struct UndoReport {
 }
 
 pub struct History {
-    conn: Connection,
+    /// Behind a lock so a `&History` can be shared across threads and tasks.
+    conn: Mutex<Connection>,
     trash: Trash,
 }
 
@@ -184,6 +186,11 @@ fn migrate(conn: &Connection) -> Result<()> {
 }
 
 impl History {
+    fn conn(&self) -> MutexGuard<'_, Connection> {
+        // A panic mid-statement leaves SQLite consistent; keep going.
+        self.conn.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
     pub fn open(path: &Path) -> Result<History> {
         if let Some(dir) = path.parent() {
             fs::create_dir_all(dir).with_context(|| format!("creating {}", dir.display()))?;
@@ -195,7 +202,7 @@ impl History {
         conn.execute_batch(SCHEMA)?;
         migrate(&conn)?;
         Ok(History {
-            conn,
+            conn: Mutex::new(conn),
             trash: Trash::from_env(),
         })
     }
@@ -220,15 +227,16 @@ impl History {
     }
 
     pub fn begin_batch(&self, action: &str, args: &str) -> Result<i64> {
-        self.conn.execute(
+        let conn = self.conn();
+        conn.execute(
             "INSERT INTO batches (created, action, args, status) VALUES (?1, ?2, ?3, 'running')",
             params![now(), action, args],
         )?;
-        Ok(self.conn.last_insert_rowid())
+        Ok(conn.last_insert_rowid())
     }
 
     pub fn finish_batch(&self, batch: i64) -> Result<()> {
-        self.conn.execute(
+        self.conn().execute(
             "UPDATE batches SET status = 'done' WHERE id = ?1",
             params![batch],
         )?;
@@ -237,18 +245,19 @@ impl History {
 
     /// Record an operation before it runs.
     pub fn start_op(&self, batch: i64, kind: OpKind, from: Option<&Path>, to: &Path) -> Result<i64> {
-        self.conn.execute(
+        let conn = self.conn();
+        conn.execute(
             "INSERT INTO ops (batch, kind, src, dst, status) VALUES (?1, ?2, ?3, ?4, 'pending')",
             params![batch, kind.as_str(), from.map(blob), blob(to)],
         )?;
-        Ok(self.conn.last_insert_rowid())
+        Ok(conn.last_insert_rowid())
     }
 
     /// Mark an operation done and record the target's size and mtime.
     /// `replaced` is where a file that was at the target went.
     pub fn finish_op(&self, op: i64, to: &Path, replaced: Option<&Path>) -> Result<()> {
         let (size, mtime) = stat(to).unzip();
-        self.conn.execute(
+        self.conn().execute(
             "UPDATE ops SET status = 'done', size = ?2, mtime_ns = ?3, overwrote = ?4, backup = ?5
              WHERE id = ?1",
             params![op, size, mtime, replaced.is_some(), replaced.map(blob)],
@@ -260,7 +269,7 @@ impl History {
     /// `Cover` op, keeping the name of the entry it added.
     pub fn finish_embed(&self, op: i64, archive: &Path, previous: Option<&[u8]>) -> Result<()> {
         let (size, mtime) = stat(archive).unzip();
-        self.conn.execute(
+        self.conn().execute(
             "UPDATE ops SET status = 'done', size = ?2, mtime_ns = ?3, data = ?4 WHERE id = ?1",
             params![op, size, mtime, previous],
         )?;
@@ -268,7 +277,7 @@ impl History {
     }
 
     pub fn fail_op(&self, op: i64, error: &str) -> Result<()> {
-        self.conn.execute(
+        self.conn().execute(
             "UPDATE ops SET status = 'failed', error = ?2 WHERE id = ?1",
             params![op, error],
         )?;
@@ -277,7 +286,7 @@ impl History {
 
     pub fn add_dirs(&self, batch: i64, dirs: &[PathBuf]) -> Result<()> {
         for d in dirs {
-            self.conn.execute(
+            self.conn().execute(
                 "INSERT INTO dirs (batch, path) VALUES (?1, ?2)",
                 params![batch, blob(d)],
             )?;
@@ -288,7 +297,7 @@ impl History {
     /// Re-stat a finished op's target (after it was modified in place).
     pub fn restat_op(&self, op: i64, to: &Path) -> Result<()> {
         let (size, mtime) = stat(to).unzip();
-        self.conn.execute(
+        self.conn().execute(
             "UPDATE ops SET size = ?2, mtime_ns = ?3 WHERE id = ?1",
             params![op, size, mtime],
         )?;
@@ -296,7 +305,8 @@ impl History {
     }
 
     pub fn batches(&self, limit: usize) -> Result<Vec<BatchSummary>> {
-        let mut stmt = self.conn.prepare(
+        let conn = self.conn();
+        let mut stmt = conn.prepare(
             "SELECT b.id, b.created, b.action, b.args, b.status,
                     (SELECT COUNT(*) FROM ops o WHERE o.batch = b.id AND o.status = 'done'
                         AND o.kind NOT IN ('embed', 'cover')),
@@ -319,7 +329,8 @@ impl History {
     }
 
     pub fn ops(&self, batch: i64) -> Result<Vec<OpRecord>> {
-        let mut stmt = self.conn.prepare(
+        let conn = self.conn();
+        let mut stmt = conn.prepare(
             "SELECT id, kind, src, dst, status, size, mtime_ns, overwrote, error, backup, data
              FROM ops WHERE batch = ?1 ORDER BY id",
         )?;
@@ -344,7 +355,7 @@ impl History {
     /// The newest batch that has not been undone.
     pub fn last_undoable(&self) -> Result<Option<i64>> {
         Ok(self
-            .conn
+            .conn()
             .query_row(
                 "SELECT id FROM batches WHERE status NOT IN ('undone') ORDER BY id DESC LIMIT 1",
                 [],
@@ -357,7 +368,7 @@ impl History {
     /// rename are left alone unless `force` is set.
     pub fn undo(&self, batch: i64, force: bool) -> Result<UndoReport> {
         let status: Option<String> = self
-            .conn
+            .conn()
             .query_row("SELECT status FROM batches WHERE id = ?1", params![batch], |r| r.get(0))
             .optional()?;
         match status.as_deref() {
@@ -381,7 +392,7 @@ impl History {
                 .any(|o| o.to == op.to && o.status == "done" && o.kind != OpKind::Move && !o.kind.edits_in_place());
             match self.undo_op(op, force, rewrite, &mut report) {
                 Ok(()) => {
-                    self.conn.execute(
+                    self.conn().execute(
                         "UPDATE ops SET status = 'undone' WHERE id = ?1",
                         params![op.id],
                     )?;
@@ -402,18 +413,20 @@ impl History {
         }
 
         // Remove folders this batch created, deepest first, if now empty.
-        let mut stmt = self.conn.prepare("SELECT path FROM dirs WHERE batch = ?1")?;
-        let mut dirs: Vec<PathBuf> = stmt
-            .query_map(params![batch], |r| r.get::<_, Vec<u8>>(0))?
-            .filter_map(|r| r.ok().map(path))
-            .collect();
+        let mut dirs: Vec<PathBuf> = {
+            let conn = self.conn();
+            let mut stmt = conn.prepare("SELECT path FROM dirs WHERE batch = ?1")?;
+            stmt.query_map(params![batch], |r| r.get::<_, Vec<u8>>(0))?
+                .filter_map(|r| r.ok().map(path))
+                .collect()
+        };
         dirs.sort_by_key(|d| std::cmp::Reverse(d.components().count()));
         for d in dirs {
             let _ = fs::remove_dir(&d);
         }
 
         let new_status = if report.skipped.is_empty() { "undone" } else { "partial" };
-        self.conn.execute(
+        self.conn().execute(
             "UPDATE batches SET status = ?2 WHERE id = ?1",
             params![batch, new_status],
         )?;

@@ -8,7 +8,7 @@ roadmap, see [DEVELOPMENT.md](DEVELOPMENT.md). For user docs, see the [README](.
 ```
  ┌──────── mrn-cli (bin "mrn") ────────┐   ┌──────── mrn-gui (bin "mrn-gui", iced) ───────┐
  │ main.rs   clap args, dispatch       │   │ main.rs        app shell, tabs, file drop    │
- │ rename.rs rename + info, confirm    │   │ worker.rs      job thread, GuiChooser        │
+ │ rename.rs rename + info, confirm    │   │ worker.rs      job stream, GuiChooser        │
  │ ui.rs     PromptChooser, spinner    │   │ rename_tab.rs  sources, options, preview     │
  │ manage.rs history/undo/config/cache │   │ history_tab.rs / settings_tab.rs / widgets.rs│
  └──────────────────┬──────────────────┘   └───────────────────────┬──────────────────────┘
@@ -17,7 +17,7 @@ roadmap, see [DEVELOPMENT.md](DEVELOPMENT.md). For user docs, see the [README](.
 │ scan ─► parse ─► detect ─► providers + matcher ─► format ─► ops ─► history│
 │                                   │                          └─► extras  │
 │                         cache (SQLite) / http (rate limit, retry)        │
-│ pipeline.rs: Engine::analyze → plan → execute (glues everything)         │
+│ pipeline/: Engine::analyze → plan → execute (glues everything)           │
 └──────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -28,14 +28,15 @@ same `preview::Preview`; they differ only in their `Chooser`.
 
 - iced 0.14 (Elm-style: `update`/`view`), system light/dark theme, file pickers through the
   XDG desktop portal (`rfd` with `xdg-portal`, so no GTK is linked).
-- A rename runs in `worker::start` on its own thread with its own tokio runtime, because
-  `Chooser::choose` blocks until the user answers. The worker sends `Event`s (status, `Choose`
-  prompt, `Preview`, progress, `Finished`) over a futures channel that the GUI consumes with
-  `Task::run`; the GUI answers with `Command::Choice`/`Command::Apply` over a std channel.
+- A rename job (`worker::start`) is a stream of `Event`s (status, `Choose` prompt, `Preview`,
+  progress, `Finished`) that the GUI runs with `Task::run` on iced's tokio executor: the job
+  future is merged into the event stream, so polling the stream drives the job. No thread or
+  runtime of its own. The GUI answers with `Command::Choice`/`Command::Apply` over a futures
+  channel; `GuiChooser` awaits the answer.
 - The worker parks after the preview until `Apply`. Dropping the `Job` cancels: pending prompts
   answer "skip" and nothing is applied. Changing any option drops the job (the preview is stale).
   Events carry a job id so a cancelled job's late events are ignored.
-- History, undo and config writes run on short-lived threads (`worker::blocking`).
+- History, undo and config writes run on tokio's blocking pool (`worker::blocking`).
 - Settings edits only `[api]` through `config::save_api_keys` (toml_edit, keeps comments, 0600).
 - Drag and drop works on X11 only: winit has no Wayland DnD yet.
 
@@ -67,7 +68,13 @@ same `preview::Preview`; they differ only in their `Chooser`.
 | `extras/comicinfo.rs` | ComicInfo.xml build, `.cbz` injection (`inject`) and its reversal (`restore`); `rewrite` changes one archive entry |
 | `extras/cover.rs` | Kavita's cover-image rule (`is_cover_image`), embedding a volume cover (`embed`) and removing it (`remove`) |
 | `config.rs` + `config_template.toml` | Config struct, load and env overrides, XDG dirs, starter template |
-| `pipeline.rs` | `Options`, `Chooser`, `Engine`, `Item`, `Analysis`, `ExecEvent`, `build_fields` |
+| `pipeline/mod.rs` | `Options`, `Chooser` (async), `ChoiceRequest`, `Match`, `Item`, `Analysis`, `ExecEvent`, `Engine` (new, plan, candidates, lookup) |
+| `pipeline/analyze.rs` | `Engine::analyze` as stages over a `Run`; grouping (`group`) |
+| `pipeline/search.rs` | provider search in order, `--id`, uncertain matches (`resolve`) |
+| `pipeline/episodes.rs` | episode lists per series (`series_for`, MAL seasons via AniList), `find_episodes`, `merge_series` |
+| `pipeline/crossref.rs` | one site's entry on another by title: TheTVDB/TMDB for anime episodes, MangaDex for manga covers |
+| `pipeline/execute.rs` | `Engine::execute`: file ops, embedded ComicInfo and covers, extras, all through history |
+| `pipeline/fields.rs` | `build_fields`, `render_target` |
 | `preview.rs` | `Preview`/`PreviewRow`/`RowState`: display-ready rows shared by CLI and GUI; `relative`, `ago` |
 | `report.rs` | `--json` views: `PreviewReport`, `InfoReport`, `HistoryReport`, `BatchOpsReport`; `SCHEMA_VERSION` |
 
@@ -82,12 +89,16 @@ same `preview::Preview`; they differ only in their `Chooser`.
 | API keys | config `[api]` | `$TMDB_API_KEY`, `$COMICVINE_API_KEY` (env wins) |
 | Logging | stderr | `-v`/`-vv`, `$RUST_LOG` |
 
-## The pipeline (`pipeline.rs`)
+## The pipeline (`pipeline/`)
 
-`Engine::analyze(files, &Options, &mut dyn Chooser, status)` runs in eight steps:
+`Engine::analyze(files, &Options, &mut dyn Chooser, status)` runs these stages over one
+`Run` (`analyze.rs`); each is a method named after its step. The returned futures of
+`analyze` and `execute` are `Send` (checked by a test), so a front end can run a whole job
+as a task. `Chooser::choose(&ChoiceRequest) -> BoxFuture<Choice>`: the CLI runs its terminal
+prompt with `spawn_blocking`, the GUI awaits the user's answer on a channel.
 
 1. **Parse and detect.** `parse_path` gives a `ParsedInfo`. The kind is `--type` or `detect()`. `resolve_book_numbers` turns a bare book number into `chapter` (manga) or `issue` (comic).
-2. **Group.** Files are grouped by `(kind, normalize(query), year)`, where the query is `--query` or the parsed title. Each group is looked up once. Files with no title fail with "could not read a title".
+2. **Group.** Files are grouped by `(kind, normalize(query), year)`, where the query is `--query` or the parsed title. Each group is looked up once. A series' (not a movie's) files without a year join its group when that title appears with exactly one year. Files with no title fail with "could not read a title".
 3. **Search** (concurrent, `general.concurrency`). Each group calls `search_group`:
    - `--offline` → `Local`.
    - `--id` → `lookup` → `Matched` (score 1.0).
@@ -386,7 +397,7 @@ fails and the existing file stays.
 |---|---|
 | unit tests (74, plus 1 ignored live AniList test) in `mrn-core/src/**` | template, sanitize, presets, matcher, ops (incl. chain renames, replace via trash), history (incl. trash restore, ComicInfo and cover revert, migration), trash, cache, http (wiremock, incl. unreachable-host skip), each provider (wiremock, several on trimmed real responses in `tests/fixtures/`), extras (incl. Komga sidecars), nfo, comicinfo, cover (Kavita's cover-name cases), scan, config template |
 | `mrn-core/tests/parser_corpus.rs` | 157 filename cases from `fixtures/filenames.toml` |
-| `mrn-core/tests/pipeline.rs` (13) | full TV + movie + anime (AniList→TMDB cross-ref) flow with nfo, execute, undo; uncertain match fail/ask/search; `--id` and `--offline`; provider order and cross-site ids; MAL fallbacks and episode titles without a TMDB key; later seasons via the sequel chain; manga falling back to MangaBaka; ComicInfo details then undo; Kavita embedded covers and Komga sidecars then undo; TheTVDB first for anime episode titles with TMDB filling gaps |
+| `mrn-core/tests/pipeline.rs` (14) | full TV + movie + anime (AniList→TMDB cross-ref) flow with nfo, execute, undo; uncertain match fail/ask/search; `--id` and `--offline`; provider order and cross-site ids; MAL fallbacks and episode titles without a TMDB key; later seasons via the sequel chain; manga falling back to MangaBaka; ComicInfo details then undo; Kavita embedded covers and Komga sidecars then undo; TheTVDB first for anime episode titles with TMDB filling gaps; one search for a show's dated and undated files |
 | `mrn-cli/tests/cli.rs` (7) | real binary in isolated XDG dirs: rename/history/undo, `--conflict override` → trash → undo, `--yes` needed without a TTY, missing TMDB key message, config init/show masking, info, bad template, completions/man |
 | `mrn-cli/tests/golden.rs` (5) | golden files in `mrn-cli/tests/golden/`: every corpus name through `rename -n --offline --json` (full JSON for jellyfin, one line per file for plex, kodi, anime, kavita, komga and in place), `info --json`, `history --json` before and after undo. Temp paths become `$HOME`, `created` becomes 0. Rewrite after an intended change with `MRN_BLESS=1 cargo test -p mrn-cli --test golden` and review the diff |
 | `mrn-gui` `worker::tests` (1) | the GUI's job thread headless: offline preview → apply → undo, and cancel after preview leaves files alone |
