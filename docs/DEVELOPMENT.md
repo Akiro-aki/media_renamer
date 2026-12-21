@@ -1,6 +1,6 @@
 # Development log and handoff
 
-Last updated: **2026-12-21** (sessions 2–5: AppImage packaging, small fixes, the GUI, complete undo, more providers; session 6: the revamp, phases 0–4, toward v1.0.0). Start here when
+Last updated: **2026-12-21** (sessions 2–5: AppImage packaging, small fixes, the GUI, complete undo, more providers; session 6: the revamp, phases 0–4, released as v1.0.0). Start here when
 you pick the project up again. Architecture details are in
 [ARCHITECTURE.md](ARCHITECTURE.md).
 
@@ -153,7 +153,7 @@ phase 2 rebuilt GUI, phase 3 finish v1 (live checks), phase 4 ship v1.0 (PKGBUIL
 - `packaging/arch/PKGBUILD` (name `mrn`, free in the repos and the AUR). Built with `makepkg`
   from a working-tree tarball: `check()` ran the full test suite, the package holds both
   binaries, desktop entry, icons, man page, completions and licenses; the packaged CLI and GUI
-  ran. Its `sha256sums` is `SKIP` until the v1.0.0 tag exists (see "Releasing").
+  ran. Its `sha256sums` holds the v1.0.0 tag tarball's hash since the release.
 - AppImage built with `build.sh --container` (needs glibc 2.35) and run in an `ubuntu:22.04`
   container. That found a bug: with no CA bundle on the system (minimal images), even
   `--offline` failed, because building the HTTPS client errored. `Http::new` now falls back to
@@ -162,6 +162,8 @@ phase 2 rebuilt GUI, phase 3 finish v1 (live checks), phase 4 ship v1.0 (PKGBUIL
   lookup verifies with the bundled roots.
 - README restructured for v1 with three screenshots (`docs/screenshots/`, from the snapshot
   test), Arch install, and a license section.
+- Released as `v1.0.0` (PRs #4–#8 merged; AppImage rebuilt in the container from the tag and
+  run again in `ubuntu:22.04` without a CA bundle: offline dry run and a live AniList lookup).
 
 ### Verified
 
@@ -227,7 +229,7 @@ cargo run -p mrn-cli -- --help
 - **Faster builds:** put the target dir on a Linux filesystem, e.g. `export CARGO_TARGET_DIR=~/.cache/cargo-target/media_renamer`.
   `/home` is small: the debug dir there grew to 14 GB and filled the disk in session 4. If a build fails with
   "No space left on device", `rm -rf ~/.cache/cargo-target/media_renamer/debug` (it rebuilds in a few minutes).
-- **Git:** `master` on https://github.com/Akiro-aki/media_renamer. Tags `v0.1.0` (CLI), `v0.2.0` (GUI) and `v0.3.0` (more providers, TheTVDB, covers), each released with an AppImage. Build release AppImages with `packaging/appimage/build.sh --container`.
+- **Git:** `master` on https://github.com/Akiro-aki/media_renamer. Tags `v0.1.0` (CLI), `v0.2.0` (GUI), `v0.3.0` (more providers, TheTVDB, covers) and `v1.0.0` (the revamp), each released with an AppImage. Build release AppImages with `packaging/appimage/build.sh --container`.
 - **Releasing** (as Akiro-aki; no mention of Claude in the notes):
   1. Bump `version` in the workspace `Cargo.toml` and `pkgver` in `packaging/arch/PKGBUILD`; merge to `master`.
   2. Tag `vX.Y.Z` on `master` and push the tag.
@@ -273,15 +275,15 @@ cargo run -p mrn-cli -- --help
 
 **Next (finish v1):**
 1. Verify TMDB live with a real key: movies, TV, daily shows, and anime cross-reference. Fix any response-shape surprises.
-2. Verify ComicVine live (key). Run `packaging/appimage/build.sh --container` and try the result on an older distro.
+2. Verify ComicVine live (key). ~~Run `packaging/appimage/build.sh --container` and try the result on an older distro~~ (Ubuntu 22.04, 2026-12-21).
 3. ~~Grow the corpus toward 150+~~ (157 since 2026-12-21; add real names from your library as they come).
-4. Write a PKGBUILD (Arch/CachyOS).
+4. ~~Write a PKGBUILD (Arch/CachyOS)~~ (`packaging/arch`, 2026-12-21).
 5. Verify TheTVDB live with a key (Frieren S1/S2, an anime with no English episode names) and save
    a real response as a fixture. Verify Jikan live too, once it is back up.
-6. Scan a test library in Kavita and in Komga: tags, creators, Count, age rating, embedded covers and sidecars.
+6. ~~Scan a test library in Kavita and in Komga: tags, creators, Count, age rating, embedded covers and sidecars~~ (2026-12-21).
 
 **Then:**
-- Episode ordering options (DVD/absolute) and a per-run title language.
+- ~~Episode ordering options (DVD/absolute) and a per-run title language~~ (v1.0.0).
 - MangaDex chapter titles for `{t}` on manga.
 
 **GUI follow-ups:**

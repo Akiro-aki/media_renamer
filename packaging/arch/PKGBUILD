@@ -19,7 +19,7 @@ optdepends=(
 )
 options=('!lto')
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
-sha256sums=('SKIP')
+sha256sums=('8205be0fd9364525ea90ff6b33f7294b24bde908ba7115f67aceb18ffe24cfd7')
 
 _src() { echo "$srcdir/media_renamer-$pkgver"; }
 
