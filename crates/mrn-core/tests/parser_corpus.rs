@@ -11,7 +11,7 @@ fn parser_corpus() {
     let text = include_str!("fixtures/filenames.toml");
     let doc: toml::Table = toml::from_str(text).expect("corpus parses");
     let cases = doc["case"].as_array().expect("[[case]] entries");
-    assert!(cases.len() >= 60, "corpus shrank to {}", cases.len());
+    assert!(cases.len() >= 150, "corpus shrank to {}", cases.len());
 
     let mut failures = Vec::new();
     for case in cases {

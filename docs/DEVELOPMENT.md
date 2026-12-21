@@ -1,6 +1,6 @@
 # Development log and handoff
 
-Last updated: **2026-11-02** (sessions 2–5: AppImage packaging, small fixes, the GUI, complete undo, more providers). Start here when
+Last updated: **2026-12-21** (sessions 2–5: AppImage packaging, small fixes, the GUI, complete undo, more providers; session 6: revamp phase 0). Start here when
 you pick the project up again. Architecture details are in
 [ARCHITECTURE.md](ARCHITECTURE.md).
 
@@ -83,9 +83,22 @@ Plan and per-phase notes: [PLAN-providers.md](PLAN-providers.md). One commit per
 - Phase 5: GUI "Covers in .cbz (Kavita)" toggle and a read-only provider order in Settings; `--id`
   help lists every source; docs.
 
+### Session 6 (2026-12-21): revamp phase 0, the safety net (branch `revamp-phase0`)
+
+The revamp plan: phase 0 safety net, phase 1 split `pipeline.rs` and make `Chooser` async,
+phase 2 rebuilt GUI, phase 3 finish v1 (live checks), phase 4 ship v1.0 (PKGBUILD, README).
+- `--json` for `rename -n`, `info` and `history [BATCH]`, from the new `mrn-core` `report.rs`
+  (versioned with `SCHEMA_VERSION = 1`). `AirDate` now serializes as `YYYY-MM-DD`.
+- Parser corpus 76 → 157 cases. `/mnt/shared/Media` holds no TV, film or book files, so the new
+  names are common scene, fansub, YTS and digital-comic patterns, plus two films from the user's torrents folder.
+- Golden tests (`mrn-cli/tests/golden.rs`) pin every corpus name's target under every preset.
+  They found that a numeric title was replaced by the folder name when the file sat in a folder
+  (`Movies/1917.2019.mkv` → anime "Movies", `TV/24.S01E01.mkv` → "TV - S01E24"). Fixed in
+  `apply_folder_context`: a number is only an episode when the file has no marker and no year.
+
 ### Verified
 
-- `cargo test --workspace` passes: 74 core unit tests (plus 1 ignored live AniList test), the corpus (76 cases), 13 pipeline integration tests, 7 CLI tests and 1 GUI worker test (plus an ignored GUI snapshot test).
+- `cargo test --workspace` passes: 74 core unit tests (plus 1 ignored live AniList test), the corpus (157 cases), 13 pipeline integration tests, 7 CLI tests, 5 golden tests and 1 GUI worker test (plus an ignored GUI snapshot test).
 - **Override → trash → undo on NTFS** (2026-11-01): debug binary, library on the fuseblk `/mnt/shared` mount.
   The replaced file went to `/mnt/shared/.Trash-1000` with a mount-relative `Path=`; undo restored both files and
   removed the trash entry. The home-trash path is covered by a CLI test.
@@ -169,7 +182,7 @@ cargo run -p mrn-cli -- --help
 | 7 | ComicVine allows 200 requests per hour, so big comic batches with `{t}`/`--comicinfo` are slow | `providers/http.rs` | the cache helps on reruns |
 | 8 | ~~AniList manga search can return light novels~~ | `providers/anilist.rs` | fixed 2026-11-01: novels are filtered from search; light-novel `.epub` files need `--id anilist:N` |
 | 9 | ComicInfo and covers are only embedded in `.cbz`/`.zip`, not `.cbr`, `.cb7`, `.pdf` or `.epub` | `extras/comicinfo.rs`, `extras/cover.rs` | RAR can't be written. Komga sidecars work for every format |
-| 10 | Parser heuristics have edge cases: a bare `Episode N` without a season is treated as anime; `S2` in a title is read as a season; the book `c`/`v` prefixes can misfire | `parse/` | grow the corpus with real names |
+| 10 | Parser heuristics have edge cases: a bare `Episode N` without a season is treated as anime; `S2` in a title is read as a season; the book `c`/`v` prefixes can misfire; a bare number in a folder (`Movies/2012.mkv`) is still read as an episode of the folder's show | `parse/` | grow the corpus with real names |
 | 11 | Spinner and progress bar are hidden without a TTY; applying changes non-interactively requires `--yes` | `mrn-cli/src/ui.rs`, `rename.rs` | deliberate |
 | 12 | `--clean` only removes folders that end up completely empty (leftover `.txt`/samples keep them) | `ops::prune_empty_dirs` | deliberate, safe |
 | 13 | ComicVine creators aren't written to ComicInfo | `providers/comicvine.rs` | they need one more request per issue at 200 per hour |
@@ -181,14 +194,13 @@ cargo run -p mrn-cli -- --help
 **Next (finish v1):**
 1. Verify TMDB live with a real key: movies, TV, daily shows, and anime cross-reference. Fix any response-shape surprises.
 2. Verify ComicVine live (key). Run `packaging/appimage/build.sh --container` and try the result on an older distro.
-3. Grow the corpus toward 150+ using real names from your library.
+3. ~~Grow the corpus toward 150+~~ (157 since 2026-12-21; add real names from your library as they come).
 4. Write a PKGBUILD (Arch/CachyOS).
 5. Verify TheTVDB live with a key (Frieren S1/S2, an anime with no English episode names) and save
    a real response as a fixture. Verify Jikan live too, once it is back up.
 6. Scan a test library in Kavita and in Komga: tags, creators, Count, age rating, embedded covers and sidecars.
 
 **Then:**
-- `--json` output for `rename -n`, `info` and `history` (scripting, GUI prototyping).
 - Episode ordering options (DVD/absolute) and a per-run title language.
 - MangaDex chapter titles for `{t}` on manga.
 

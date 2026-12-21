@@ -69,6 +69,7 @@ same `preview::Preview`; they differ only in their `Chooser`.
 | `config.rs` + `config_template.toml` | Config struct, load and env overrides, XDG dirs, starter template |
 | `pipeline.rs` | `Options`, `Chooser`, `Engine`, `Item`, `Analysis`, `ExecEvent`, `build_fields` |
 | `preview.rs` | `Preview`/`PreviewRow`/`RowState`: display-ready rows shared by CLI and GUI; `relative`, `ago` |
+| `report.rs` | `--json` views: `PreviewReport`, `InfoReport`, `HistoryReport`, `BatchOpsReport`; `SCHEMA_VERSION` |
 
 ## Runtime files (XDG, via the `directories` crate)
 
@@ -167,6 +168,8 @@ Video parsing (`video.rs::parse`):
 Folder context (`apply_folder_context`):
 - Season folders (`Season 2`, `S02`, `Specials` = 0) supply the season.
 - The first non-season ancestor supplies the title when the file has none, the title is only a number (`03.mkv`), the title starts with an episode number inside a season folder (`03 - Pilot.mkv`), or the name is generic (`movie`, `film`, `video`, `main`, `feature`, `episode`).
+- A number is only an episode when the file has no episode marker and no year, so
+  `Movies/1917.2019.mkv` and `TV/24.S01E01.mkv` keep their titles.
 - The year is copied from the folder when the titles match.
 
 Book parsing (`book.rs::parse`):
@@ -192,8 +195,8 @@ Detection (`detect.rs`):
   - absolute numbers → anime
   - otherwise → movie
 
-The corpus `mrn-core/tests/fixtures/filenames.toml` (76 cases) pins this
-behaviour. The test reports every mismatch at once.
+The corpus `mrn-core/tests/fixtures/filenames.toml` (157 cases) pins this
+behaviour. The test reports every mismatch at once, and fails if the corpus drops below 150.
 
 ## Matching (`matcher.rs`)
 
@@ -382,8 +385,9 @@ fails and the existing file stays.
 | Suite | What |
 |---|---|
 | unit tests (74, plus 1 ignored live AniList test) in `mrn-core/src/**` | template, sanitize, presets, matcher, ops (incl. chain renames, replace via trash), history (incl. trash restore, ComicInfo and cover revert, migration), trash, cache, http (wiremock, incl. unreachable-host skip), each provider (wiremock, several on trimmed real responses in `tests/fixtures/`), extras (incl. Komga sidecars), nfo, comicinfo, cover (Kavita's cover-name cases), scan, config template |
-| `mrn-core/tests/parser_corpus.rs` | 76 filename cases from `fixtures/filenames.toml` |
+| `mrn-core/tests/parser_corpus.rs` | 157 filename cases from `fixtures/filenames.toml` |
 | `mrn-core/tests/pipeline.rs` (13) | full TV + movie + anime (AniList→TMDB cross-ref) flow with nfo, execute, undo; uncertain match fail/ask/search; `--id` and `--offline`; provider order and cross-site ids; MAL fallbacks and episode titles without a TMDB key; later seasons via the sequel chain; manga falling back to MangaBaka; ComicInfo details then undo; Kavita embedded covers and Komga sidecars then undo; TheTVDB first for anime episode titles with TMDB filling gaps |
 | `mrn-cli/tests/cli.rs` (7) | real binary in isolated XDG dirs: rename/history/undo, `--conflict override` → trash → undo, `--yes` needed without a TTY, missing TMDB key message, config init/show masking, info, bad template, completions/man |
+| `mrn-cli/tests/golden.rs` (5) | golden files in `mrn-cli/tests/golden/`: every corpus name through `rename -n --offline --json` (full JSON for jellyfin, one line per file for plex, kodi, anime, kavita, komga and in place), `info --json`, `history --json` before and after undo. Temp paths become `$HOME`, `created` becomes 0. Rewrite after an intended change with `MRN_BLESS=1 cargo test -p mrn-cli --test golden` and review the diff |
 | `mrn-gui` `worker::tests` (1) | the GUI's job thread headless: offline preview → apply → undo, and cancel after preview leaves files alone |
 | `mrn-gui` `snapshots` (ignored) | renders every screen with sample data to PNG (`MRN_GUI_SNAPSHOTS=dir cargo test -p mrn-gui -- --ignored`) |

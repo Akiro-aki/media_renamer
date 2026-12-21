@@ -51,6 +51,9 @@ enum Command {
         /// How many batches to list.
         #[arg(short, long, default_value_t = 20)]
         limit: usize,
+        /// Print JSON instead of a table.
+        #[arg(long)]
+        json: bool,
     },
     /// Revert a batch (default: the most recent one).
     Undo {
@@ -178,6 +181,9 @@ pub struct RenameArgs {
     /// Show what would happen without touching any file.
     #[arg(short = 'n', long)]
     pub dry_run: bool,
+    /// Print the preview as JSON (needs --dry-run).
+    #[arg(long, requires = "dry_run")]
+    pub json: bool,
     /// Apply without asking for confirmation.
     #[arg(short, long)]
     pub yes: bool,
@@ -189,6 +195,9 @@ pub struct RenameArgs {
 #[derive(Args)]
 pub struct InfoArgs {
     pub file: PathBuf,
+    /// Print JSON instead of text.
+    #[arg(long)]
+    pub json: bool,
     #[command(flatten)]
     pub matching: MatchArgs,
 }
@@ -257,7 +266,7 @@ async fn main() -> ExitCode {
     let result = match cli.command {
         Command::Rename(args) => rename::run(args, cli.config.as_deref()).await,
         Command::Info(args) => rename::info(args, cli.config.as_deref()).await,
-        Command::History { batch, limit } => manage::history(batch, limit),
+        Command::History { batch, limit, json } => manage::history(batch, limit, json),
         Command::Undo { batch, force, yes } => manage::undo(batch, force, yes),
         Command::Config { action } => match action {
             ConfigAction::Init { force } => manage::config_init(cli.config.as_deref(), force),

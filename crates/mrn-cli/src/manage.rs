@@ -12,11 +12,26 @@ use dialoguer::theme::ColorfulTheme;
 use mrn_core::cache::Cache;
 use mrn_core::config::Config;
 use mrn_core::history::{History, OpKind};
+use mrn_core::report::{BatchOpsReport, HistoryReport};
 
 use crate::ui::{self, warn};
 
-pub fn history(batch: Option<i64>, limit: usize) -> Result<ExitCode> {
+pub fn history(batch: Option<i64>, limit: usize, json: bool) -> Result<ExitCode> {
     let h = History::open_default()?;
+    if json {
+        let out = match batch {
+            None => serde_json::to_string_pretty(&HistoryReport::new(&h.batches(limit)?))?,
+            Some(id) => {
+                let ops = h.ops(id)?;
+                if ops.is_empty() {
+                    bail!("no operations recorded for batch #{id}");
+                }
+                serde_json::to_string_pretty(&BatchOpsReport::new(id, &ops))?
+            }
+        };
+        println!("{out}");
+        return Ok(ExitCode::SUCCESS);
+    }
     match batch {
         None => {
             let batches = h.batches(limit)?;
